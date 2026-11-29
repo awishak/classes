@@ -37,7 +37,9 @@ const SOUND_KEYS = [["professional", "Professional", "a"], ["clean", "Clean", "b
 // just your ideas, where does your trustworthiness come from? so it should be
 // a dock of some sort ... it should lower directions i think. storytelling is
 // the components and 4-6 chapters." A student's row carries `cap` when the
-// overall has a ceiling.
+// overall has a ceiling. Then: "a story cannot be above a B- with no sources
+// ... an interviewee does count as a source. weak sources overall, cannot be
+// higher than a B+ overall. More than 6 chapters, not a huge deal."
 const WEIGHTS = { sound: 0.15, story: 0.25, dir: 0.2, work: 0.4 };
 const weightsSay = (w) => PARTS.map(([k, t]) => t + " " + Math.round(w[k] * 100)).join(", ") + ". Each letter counts A 4, A- 3.7, B+ 3.3, B 3, B- 2.7, C+ 2.3, C 2, and the overall is the nearest letter.";
 const RULES = [
@@ -46,6 +48,8 @@ const RULES = [
   "Storytelling is the transcript read against the board: opener, thesis, closer, interview, structure, new information. No interview of their own lowers the letter. Fewer than four chapters lowers it one step. More than six is not lowered.",
   "Directions is A unless the story runs under three minutes, which is D. Then sources: two or more that count keeps the letter, one lowers it a letter, none lowers it two.",
   "A source that counts is academic work, news reporting, a record (government, archive, data), or a person, and an individual's YouTube, TikTok or Instagram counts as a person. The subject's own site, a blog or marketing page, a clip used as material, music, images and places to record do not count. Each source was sorted from its title and site as listed on the sheet; the links were not opened.",
+  "The interviewee in a story counts as one person, listed under sources or not.",
+  "With no source that counts the overall is no higher than B-. With one, no higher than B+.",
   "With no pre-production the overall is no higher than D+.",
   "Work is the pre-production grade (Complete 2, late or not quite 1, not submitted 0) plus reviews of classmates (5 or more 2, 3 or 4 is 1, 1 or 2 is half, none 0). 4 is A, 3 is B, 2 is C, under 2 is D.",
   "Late by 30 minutes or less is on time. Late by up to one day drops the overall one letter. Past one day is his call, and shows at one letter down until he rules.",
