@@ -45,10 +45,10 @@ function Scatter({ c, students, onPick }) {
 
 const READ_SAY = { strong: "Sounds like ChatGPT", some: "Partly sounds like ChatGPT", little: "Sounds like the student" };
 const RULES = [
-  "Every tell is a pattern run over the whole transcript, so the count is the same on every run.",
+  "Every tell is a pattern run over the counted sentences, so the count is the same on every run.",
   "A pattern cannot tell who wrote a sentence. A person says not just and can help too, so one hit means little and a pile of them across many tells means more.",
-  "The transcript is the whole story. An interviewee's or a broadcast's sentences are counted with the student's own.",
-  "Per 1,000 words is the total count over the words in the transcript, so a short story and a long one compare.",
+  "Interview is not counted, and neither is the last sentence before each interview stretch. The stretches come from the story's timeline on the review page. A broadcast clip is still counted.",
+  "Per 1,000 words is the total count over the words in the counted sentences, so a short story and a long one compare.",
   "Tells hit is how many of the tells turn up at least once.",
   "The read column is the earlier judgment made by reading each transcript whole. The two do not always agree.",
   "A transcript with few full stops gives the sentence patterns less to find.",
@@ -153,13 +153,19 @@ export function AudioStoryAI({ config }) {
       {picked ? (
         <section id="aai-detail" className="aai-detail">
           <h3 className="aai-h3">{picked.name}</h3>
-          <p className="aai-hd"><strong>{String(picked.headline || "").trim()}</strong>. {picked.total} counted in {picked.words} words, {picked.per} per 1,000. {picked.hit} of {tells.length} tells. {READ_SAY[picked.read] ? READ_SAY[picked.read] + ". " : ""}<a className="pt-focus" href={"?review&st=" + encodeURIComponent(picked.id)}>Open on the review page</a></p>
+          <p className="aai-hd"><strong>{String(picked.headline || "").trim()}</strong>. {picked.total} counted in {picked.words} words, {picked.per} per 1,000. {picked.hit} of {tells.length} tells. {picked.left ? picked.left.interview + " words of interview and " + picked.left.before.length + " lines before an interview left out. " : ""}{READ_SAY[picked.read] ? READ_SAY[picked.read] + ". " : ""}<a className="pt-focus" href={"?review&st=" + encodeURIComponent(picked.id)}>Open on the review page</a></p>
           {tells.filter(t => picked.counts[t.id]).sort((x, y) => picked.counts[y.id] - picked.counts[x.id]).map(t => (
             <div key={t.id} className="aai-group">
               <h4 className="aai-h4"><span className="aai-n">{picked.counts[t.id]}</span>{t.name}</h4>
               {picked.lines[t.id].map((l, i) => <p key={i}><span className="aai-at">{l.at}</span><q>{l.s}</q></p>)}
             </div>
           ))}
+          {picked.left && picked.left.before.length ? (
+            <div className="aai-group">
+              <h4 className="aai-h4"><span className="aai-n">{picked.left.before.length}</span>Left out, the line before an interview</h4>
+              {picked.left.before.map((l, i) => <p key={i}><span className="aai-at">{l.at}</span><q>{l.s}</q></p>)}
+            </div>
+          ) : null}
         </section>
       ) : null}
 

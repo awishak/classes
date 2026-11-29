@@ -13,12 +13,19 @@
 //
 // Every tell is a pattern, so the count is the same on every run and every
 // counted sentence is kept for the page to show. A pattern cannot tell who
-// wrote a sentence: a person says "not just" too. The transcript is the whole
-// story, so an interviewee's or a broadcast's sentences are counted with the
-// student's own.
+// wrote a sentence: a person says "not just" too.
 //
-// Reads the transcripts from the read file in the bucket
-// (comm3-audio-story-read.json) and the roster from the plan row.
+// Andrew, 2026-11-28: "do the AI thing again but don't count interview or the
+// line before an interview segment." So a sentence is counted only when it is
+// outside the interview stretches of the story's timeline, and the last
+// sentence before each interview stretch is left out with them. A broadcast
+// clip is still counted. Words are the words of the counted sentences.
+//
+// Reads the story's timeline from the read file in the bucket
+// (comm3-audio-story-read.json), the roster from the plan row, and the words
+// with their times from ~/Projects/audio-story-grading/transcripts/<slug>.json
+// (mlx_whisper, large-v3-turbo, word_timestamps). A story with no timed
+// transcript stops the run.
 //
 //   node scripts/comm3-audio-story-ai.mjs           prints
 //   node scripts/comm3-audio-story-ai.mjs --write   uploads
@@ -71,13 +78,44 @@ const roster = (plan.students || []).filter(s => s.email && !/@(practice|example
 // off the TA mode file on this machine when it is here.
 const TA = homedir() + "/Projects/audio-story-grading/ta-mode/data.json";
 const taRead = Object.fromEntries((existsSync(TA) ? JSON.parse(readFileSync(TA, "utf8")).students : []).map(s => [s.id, s.read?.style?.level || ""]));
-const sentencesOf = (text) => String(text || "").replace(/\s+/g, " ").match(/[^.!?]+[.!?]+["”’']?|[^.!?]+$/g)?.map(s => s.trim()).filter(Boolean) || [];
+const BASE = homedir() + "/Projects/audio-story-grading";
+const slugOf = Object.fromEntries(JSON.parse(readFileSync(BASE + "/data.json", "utf8")).students.map(s => [String(s.email).trim().toLowerCase(), s.id]));
+const mmss = (s) => { const n = Math.max(0, Math.round(s)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); };
+// The sentences of a story with their times, each marked by the kind of
+// stretch most of the sentence sits in.
+const timedSentences = (slug, parts) => {
+  const words = (JSON.parse(readFileSync(`${BASE}/transcripts/${slug}.json`, "utf8")).segments || []).flatMap((x, i) => (x.words || []).map(w => ({ ...w, seg: i }))).filter(w => String(w.word || "").trim());
+  const out = []; let cur = [];
+  // A run of more than LONG words with no full stop is the transcriber
+  // leaving the stops out, so the run is cut at the transcriber's own lines.
+  const LONG = 50;
+  const push = (ws) => { if (ws.length) out.push({ start: ws[0].start, end: ws[ws.length - 1].end, s: ws.map(w => w.word).join("").replace(/\s+/g, " ").trim() }); };
+  const close = () => {
+    if (cur.length <= LONG) push(cur);
+    else { let line = []; for (const w of cur) { if (line.length && w.seg !== line[0].seg) { push(line); line = []; } line.push(w); } push(line); }
+    cur = [];
+  };
+  for (const w of words) { cur.push(w); if (/[.!?]["”’']?$/.test(w.word.trim())) close(); }
+  close();
+  for (const x of out) {
+    const over = {};
+    for (const [a, b, k] of parts) { const o = Math.min(b, x.end) - Math.max(a, x.start); if (o > 0) over[k] = (over[k] || 0) + o; }
+    x.kind = Object.entries(over).filter(([k]) => k !== "music").sort((a, b) => b[1] - a[1])[0]?.[0] || "you";
+  }
+  out.forEach((x, i) => { x.skip = x.kind === "interview" ? "interview" : out[i + 1]?.kind === "interview" ? "before" : ""; });
+  return out;
+};
 const students = [];
+const missing = roster.filter(w => { const e = String(w.email).trim().toLowerCase(); return Array.isArray(readFile.students?.[e]?.transcript) && !existsSync(`${BASE}/transcripts/${slugOf[e]}.json`); });
+if (missing.length) { console.error("No timed transcript for: " + missing.map(w => w.name).join(", ")); process.exit(1); }
 for (const who of roster) {
   const email = String(who.email).trim().toLowerCase(), r = readFile.students?.[email];
   if (!r || !Array.isArray(r.transcript)) { students.push({ id: who.id, name: who.name, section: who.section || "", none: true }); continue; }
-  const sents = r.transcript.flatMap(t => sentencesOf(t.text).map(s => ({ at: t.at, s })));
-  const words = r.transcript.map(t => t.text).join(" ").split(/\s+/).filter(Boolean).length;
+  const every = timedSentences(slugOf[email], r.timeline?.parts || []);
+  const sents = every.filter(x => !x.skip).map(x => ({ at: mmss(x.start), s: x.s }));
+  const wc = (list) => list.reduce((n, x) => n + x.s.split(/\s+/).filter(Boolean).length, 0);
+  const words = wc(sents);
+  const out = { interview: every.filter(x => x.skip === "interview"), before: every.filter(x => x.skip === "before") };
   const counts = {}, lines = {};
   for (const [id, , , re] of TELLS) {
     let n = 0; const hit = [];
@@ -93,7 +131,7 @@ for (const who of roster) {
     if (n) { counts[id] = n; lines[id] = hit; }
   }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  students.push({ id: who.id, name: who.name, section: who.section || "", headline: r.headline || "", words, sentences: sents.length, total, per: words ? Math.round(total / words * 1000) : 0, hit: Object.keys(counts).length, counts, lines, read: r.ai ? r.ai.level : taRead[who.id] || "" });
+  students.push({ id: who.id, name: who.name, section: who.section || "", headline: r.headline || "", words, sentences: sents.length, total, per: words ? Math.round(total / words * 1000) : 0, hit: Object.keys(counts).length, counts, lines, read: r.ai ? r.ai.level : taRead[who.id] || "", left: { interview: wc(out.interview), before: out.before.map(x => ({ at: mmss(x.start), s: x.s })) } });
 }
 // The count against the rest of the term. Andrew, 2026-11-28: "run
 // correlations against students overall grades, time (meaning the precise
@@ -171,8 +209,8 @@ const file = { at: new Date().toISOString(), corr, tells: TELLS.map(([id, name, 
 
 const done = students.filter(s => !s.none).sort((a, b) => b.per - a.per);
 console.log(`${done.length} stories counted, ${TELLS.length} tells.`);
-console.log("per 1,000 words  total  tells hit  words  earlier read  student");
-done.forEach(s => console.log(String(s.per).padStart(8), String(s.total).padStart(11), String(s.hit).padStart(8), String(s.words).padStart(9), "  " + (s.read || "").padEnd(8), s.name));
+console.log("per 1,000 words  total  tells hit  words  interview words left out  lines before left out  earlier read  student");
+done.forEach(s => console.log(String(s.per).padStart(8), String(s.total).padStart(11), String(s.hit).padStart(8), String(s.words).padStart(9), String(s.left.interview).padStart(9), String(s.left.before.length).padStart(6), "  " + (s.read || "").padEnd(8), s.name));
 console.log("\ntell: stories that hit, total");
 TELLS.forEach(([id, name]) => console.log("  " + name.padEnd(34), String(done.filter(s => s.counts[id]).length).padStart(3), String(done.reduce((n, s) => n + (s.counts[id] || 0), 0)).padStart(5)));
 if (!process.argv.includes("--write")) { console.log("\nNothing uploaded. Run again with --write."); process.exit(0); }
