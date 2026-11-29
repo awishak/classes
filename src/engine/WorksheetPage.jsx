@@ -252,6 +252,10 @@ export default function WorksheetPage({ config, worksheetKey }) {
   // Andrew, 2026-10-29: "a control page, an instructor page that tells me
   // exactly why everything's happening and exactly how everything is happening."
   const wantControl = local && local.control && search.has("control");
+  // And TA mode: the proposed grades for a sheet that has them, his alone.
+  const wantTa = local && local.ta && search.has("ta");
+  // And the count of AI-style tells in every student's work, his alone.
+  const wantAi = local && local.ai && search.has("ai");
   // And the board: the room's screen for a sheet that has one, behind the
   // same gate, since the projector is the instructor's laptop.
   const wantBoard = local && local.board && search.has("board");
@@ -259,10 +263,10 @@ export default function WorksheetPage({ config, worksheetKey }) {
   const wantAll = local && local.all && search.has("all");
 
   let body;
-  if (wantReview || wantControl || wantBoard) {
-    const which = wantReview ? "review" : wantControl ? "control" : "board";
+  if (wantReview || wantControl || wantBoard || wantTa || wantAi) {
+    const which = wantAi ? "ai" : wantTa ? "ta" : wantReview ? "review" : wantControl ? "control" : "board";
     body = !(session && instructor) && !savedPin()
-      ? <p style={{ fontSize: 17, margin: 0 }}>Only the instructor can open {which === "review" ? "the review" : which === "board" ? "the board" : "the control page"}. <a className="ca-focus" href={"/login?next=" + encodeURIComponent(next + "?" + which)} style={{ color: config.accent, fontWeight: 600 }}>Sign in</a></p>
+      ? <p style={{ fontSize: 17, margin: 0 }}>Only the instructor can open {which === "ai" ? "the AI style page" : which === "ta" ? "TA mode" : which === "review" ? "the review" : which === "board" ? "the board" : "the control page"}. <a className="ca-focus" href={"/login?next=" + encodeURIComponent(next + "?" + which)} style={{ color: config.accent, fontWeight: 600 }}>Sign in</a></p>
       : data === null ? <p style={{ fontSize: 17, margin: 0 }}>Loading the roster.</p>
       : which;
   } else if (wantIndex) {
@@ -306,10 +310,10 @@ export default function WorksheetPage({ config, worksheetKey }) {
       <div style={{ position: "sticky", top: 0, zIndex: 30 }}>
         <TopNav config={config} tabs={NAV_STUDENT} active="assignments" />
       </div>
-      {body === "review" || body === "control" || body === "board" ? (
+      {body === "review" || body === "control" || body === "board" || body === "ta" || body === "ai" ? (
         <div className="pt-root" style={{ maxWidth: 1600, margin: "0 auto", padding: "14px 16px 0" }}>
           <style>{PORTAL_CSS}</style>
-          <PagesStrip config={config} asg={assignmentsOf(config, data || {}).find(x => sheetOfAssignment(config, x)?.key === worksheetKey) || null} data={data} here={body === "review" ? "review" : body === "board" ? "board" : "sheet-control"} />
+          <PagesStrip config={config} asg={assignmentsOf(config, data || {}).find(x => sheetOfAssignment(config, x)?.key === worksheetKey) || null} data={data} here={body === "ta" ? "ta" : body === "ai" ? "ai" : body === "review" ? "review" : body === "board" ? "board" : "sheet-control"} />
         </div>
       ) : null}
       {teaches && sheet && roster.length && (body === null || body === "theirs" || (want && typeof body === "object")) ? (
@@ -323,7 +327,11 @@ export default function WorksheetPage({ config, worksheetKey }) {
           {them ? <button type="button" className="ca-focus" onClick={() => viewAs("")} style={{ fontFamily: TOKENS.FONT.body, fontSize: 15, fontWeight: 600, minHeight: 44, padding: "0 14px", borderRadius: 999, border: "1px solid " + TOKENS.LINE.strong, background: "transparent", color: TOKENS.TEXT.primary, cursor: "pointer" }}>Back to my own</button> : null}
         </div>
       ) : null}
-      {body === "review"
+      {body === "ai"
+        ? <local.ai config={config} worksheetKey={worksheetKey} roster={roster} />
+        : body === "ta"
+        ? <local.ta config={config} worksheetKey={worksheetKey} roster={roster} />
+        : body === "review"
         ? <local.review config={config} worksheetKey={worksheetKey} roster={roster} />
         : body === "control"
         ? <local.control config={config} worksheetKey={worksheetKey} roster={roster} />

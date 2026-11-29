@@ -1,0 +1,280 @@
+// TA mode for COMM 3's audio stories: the proposed grade for every story, in
+// four parts, with the calls that are his to make listed first.
+//
+// Andrew, 2026-11-28, on grading the audio story the way the visual story was
+// graded: "propose a letter." Then, of the first copy of this page: "i don't
+// want it on claude.ai. i want it on my site."
+//
+// The proposal names students and this repo is public, so the file is in the
+// private instructor bucket (scripts/comm3-audio-story-ta-push.mjs puts a new
+// copy up with no deploy) and comes out through /api/sitdown-sheet
+// ?sheet=audio-story-ta, to a signed-in instructor and nobody else. A letter
+// he changes here is saved through ?sheet=audio-story-moves, and the grade
+// script reads that file before anything is written to the board. No student
+// route reads either file.
+
+import { useEffect, useMemo, useState } from "react";
+import { authHeaders } from "../session.js";
+import { savedPin } from "../../InstructorGate.jsx";
+import { Shell, useInstructorRead } from "./control.jsx";
+import * as TOKENS from "../tokens.js";
+
+const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
+const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
+const PARTS = [["sound", "Sound"], ["story", "Storytelling"], ["dir", "Directions"], ["work", "Work"]];
+const LATE = [["none", "On time"], ["one", "One letter"], ["two", "Two letters"]];
+const STYLE_SAY = { strong: "Sounds like ChatGPT", some: "Partly sounds like ChatGPT", little: "Sounds like the student" };
+const SOUND_KEYS = [["professional", "Professional", "a"], ["clean", "Clean", "b"], ["fine", "Fine", "c"], ["hard", "Hard to hear", "d"]];
+// Andrew, 2026-11-28, of sound at 35: "seems way too high. i think directions
+// work and story should be like 25-30% each." The file carries the weights,
+// so they change with a new copy of the file and no deploy.
+const WEIGHTS = { sound: 0.2, story: 0.3, dir: 0.25, work: 0.25 };
+const weightsSay = (w) => PARTS.map(([k, t]) => t + " " + Math.round(w[k] * 100)).join(", ") + ". Each letter counts A 4, A- 3.7, B+ 3.3, B 3, B- 2.7, C+ 2.3, C 2, and the overall is the nearest letter.";
+const RULES = [
+  "Sound starts from classmates' answers to the sound question: Professional 4, Clean 3, Fine 2, Hard to hear 1. An average of 3.5 is A, 3.2 A-, 2.9 B+, 2.6 B, 2.3 B-, 2.0 C+. With fewer than three ratings it starts at B.",
+  "Sound drops one step for a measured problem: 9 dB or more under the class's usual level, an interview or clip 9 dB off the narration, music 6 dB over the narration, or loud and at the ceiling. It drops one more step when the narrator's voice is the only sound.",
+  "Storytelling is the transcript read against the board: opener, thesis, closer, interview, structure, new information. No interview of their own lowers the letter.",
+  "Directions is A unless the story runs under three minutes, which is D.",
+  "Work is the pre-production grade (Complete 2, late or not quite 1, not submitted 0) plus reviews of classmates (5 or more 2, 3 or 4 is 1, 1 or 2 is half, none 0). 4 is A, 3 is B, 2 is C, under 2 is D.",
+  "Late by 30 minutes or less is on time. Late by up to one day drops the overall one letter. Past one day is his call, and shows at one letter down until he rules.",
+  "Nothing here was heard. Sound letters come from classmates' ratings and measured levels.",
+];
+
+const tone = (l) => (!l ? "n" : l[0] === "A" ? "a" : l[0] === "B" ? "b" : l[0] === "C" ? "c" : "d");
+const down = (l, n) => LS[Math.min(LS.length - 1, LS.indexOf(l) + n)];
+const near = (x) => LS.reduce((b, l) => (Math.abs(PT[l] - x) < Math.abs(PT[b] - x) ? l : b), "A");
+const mmss = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+const startLate = (s) => (s.late === "call" ? "one" : s.late);
+const lettersOf = (s, m = {}) => ({ sound: m.sound || s.letters.sound, story: m.story || s.letters.story, dir: m.dir || s.letters.dir, work: m.work || s.letters.work, late: m.late || startLate(s) });
+const finalOf = (s, m, w) => {
+  if (!s.letters) return "";
+  const c = lettersOf(s, m), b = near(PARTS.reduce((n, [k]) => n + w[k] * PT[c[k]], 0));
+  return c.late === "one" ? down(b, 3) : c.late === "two" ? down(b, 6) : b;
+};
+
+const Chip = ({ l }) => <span className={"ata-l ata-" + tone(l)}>{l || "NS"}</span>;
+
+export function AudioStoryTA({ config }) {
+  const file = useInstructorRead(config, "audio-story-ta");
+  const [moves, setMoves] = useState({});
+  const [said, setSaid] = useState("");
+  const [sort, setSort] = useState("need");
+  const [show, setShow] = useState("all");
+  const [who, setWho] = useState("");
+  const students = useMemo(() => (file && Array.isArray(file.students) ? file.students : []), [file]);
+
+  const ask = async (method, body) => {
+    const pin = savedPin();
+    const r = await fetch("/api/sitdown-sheet?sheet=audio-story-moves&class=" + encodeURIComponent(config.id) + (pin ? "&pin=" + encodeURIComponent(pin) : ""), { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
+    const out = await r.json().catch(() => null);
+    if (!r.ok || !out || !out.ok) throw new Error((out && out.error) || "The server said " + r.status + ".");
+    return out;
+  };
+  useEffect(() => {
+    let alive = true;
+    ask("GET").then(out => { if (alive) setMoves(out.moves || {}); }).catch(() => {});
+    return () => { alive = false; };
+  }, [config.id]);
+
+  const move = async (s, key, value) => {
+    const next = { ...(moves[s.id] || {}), [key]: value };
+    setMoves(m => ({ ...m, [s.id]: next }));
+    setSaid("Saving " + s.name + ".");
+    try { await ask("POST", { id: s.id, move: next }); setSaid("Saved " + s.name + "."); }
+    catch (e) { setSaid("Not saved. " + e.message); }
+  };
+  const open = (id) => { setWho(id); setTimeout(() => { const el = document.getElementById("ata-detail"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0); };
+  const Name = ({ s }) => <button type="button" className="ata-name pt-focus" onClick={() => open(s.id)}>{s.name}</button>;
+
+  if (file === undefined) return <Shell config={config}><p className="ata-p">Loading the proposal.</p></Shell>;
+  if (!file) return <Shell config={config}><p className="ata-p">No proposal is written for this class yet.</p></Shell>;
+
+  const weights = file.weights || WEIGHTS;
+  const fin = (s) => finalOf(s, moves[s.id], weights);
+  const counts = {};
+  students.forEach(s => { const f = s.letters ? fin(s) : "NS"; counts[f] = (counts[f] || 0) + 1; });
+  const watch = students.filter(s => s.group.length).sort((x, y) => (y.group.includes("named") - x.group.includes("named")) || x.name.localeCompare(y.name));
+  const shown = students.filter(s => show === "all" || (show === "late" && s.letters && s.hoursLate > 0.5) || (show === "watch" && s.group.length) || (show === "moved" && moves[s.id]));
+  const rank = (s) => sort === "name" ? s.name : sort === "need" ? -(s.need.length * 10 + s.flags.length) : sort === "peer" ? -(s.peer || 0) : !s.letters ? 99 : sort === "final" ? LS.indexOf(fin(s)) : LS.indexOf(lettersOf(s, moves[s.id])[sort]);
+  shown.sort((x, y) => { const a = rank(x), b = rank(y); return a < b ? -1 : a > b ? 1 : x.name.localeCompare(y.name); });
+  const picked = students.find(s => s.id === who);
+  const Th = ({ k, children }) => <th><button type="button" className="ata-th pt-focus" onClick={() => setSort(k)}>{children}</button></th>;
+
+  return (
+    <Shell config={config}>
+      <style>{CSS}</style>
+      <header>
+        <h1 className="pt-h1">Audio story, TA mode</h1>
+        <div className="ata-seg" role="img" aria-label="Proposed overall grades">
+          {[...LS, "NS"].filter(l => counts[l]).map(l => <div key={l} className={"ata-" + tone(l === "NS" ? "" : l)} style={{ flex: counts[l] + " 1 0" }}>{l} {counts[l]}</div>)}
+        </div>
+      </header>
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Needs his call</h2>
+        <div className="ata-scroll"><table className="ata-t"><tbody>
+          {students.flatMap(s => s.need.map((t, i) => <tr key={s.id + i}><td className="ata-nm">{i ? null : <Name s={s} />}</td><td>{t}</td></tr>))}
+        </tbody></table></div>
+      </section>
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Sofie Collet, Whitaker Tollmann and the visual story late group</h2>
+        <div className="ata-scroll"><table className="ata-t">
+          <thead><tr><th>Student</th><th>Visual story</th><th>Audio story</th><th>Pre-production</th><th>Reviews</th><th>Writing</th><th>Proposed</th></tr></thead>
+          <tbody>
+            {watch.map(s => (
+              <tr key={s.id}>
+                <td className="ata-nm"><Name s={s} /></td>
+                <td>{s.group.includes("visual") ? s.visual.grade + ", " + s.visual.handed : s.visual.grade + ", on time"}</td>
+                <td>{s.none ? "No audio" : s.handed + (s.hoursLate > 0.5 ? ", late" : "") + (s.replaced ? ", file replaced " + s.replaced : "")}</td>
+                <td>{s.pre}</td>
+                <td>{s.reviews}</td>
+                <td>{s.none ? "" : STYLE_SAY[s.read.style?.level] || ""}</td>
+                <td><Chip l={s.none ? "" : fin(s)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      </section>
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Everyone</h2>
+        <div className="ata-pills">
+          {[["all", "Everyone"], ["watch", "Watch group"], ["late", "Late"], ["moved", "Moved"]].map(([k, t]) => <button key={k} type="button" className="ata-pill pt-focus" aria-pressed={show === k} onClick={() => setShow(k)}>{t}</button>)}
+          <span className="ata-said" role="status">{said}</span>
+        </div>
+        <div className="ata-scroll"><table className="ata-t">
+          <thead><tr><Th k="name">Student</Th>{PARTS.map(([k, t]) => <Th key={k} k={k}>{t}</Th>)}<Th k="peer">Classmates on sound</Th><th>Late</th><Th k="final">Overall</Th></tr></thead>
+          <tbody>
+            {shown.map(s => {
+              if (!s.letters) return <tr key={s.id} className={s.id === who ? "on" : ""}><td className="ata-nm"><Name s={s} /></td><td colSpan={6}>Not submitted</td><td><Chip l="" /></td></tr>;
+              const c = lettersOf(s, moves[s.id]);
+              return (
+                <tr key={s.id} className={s.id === who ? "on" : ""}>
+                  <td className="ata-nm"><Name s={s} /></td>
+                  {PARTS.map(([k, t]) => (
+                    <td key={k}>
+                      <select className={"ata-l ata-pick pt-focus ata-" + tone(c[k]) + (c[k] !== s.letters[k] ? " moved" : "")} aria-label={t + " for " + s.name} value={c[k]} onChange={e => move(s, k, e.target.value)}>
+                        {LS.map(l => <option key={l} value={l}>{l}</option>)}
+                      </select>
+                    </td>
+                  ))}
+                  <td>{s.peer ? <span className="ata-bar"><i style={{ width: Math.round(s.peer / 4 * 90) }} />{s.peer.toFixed(1)} from {s.peerN}</span> : "none"}</td>
+                  <td>{s.hoursLate > 0.5 ? (
+                    <select className="ata-late pt-focus" aria-label={"Late penalty for " + s.name} value={c.late} onChange={e => move(s, "late", e.target.value)}>
+                      {LATE.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                    </select>
+                  ) : null}</td>
+                  <td><Chip l={fin(s)} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
+      </section>
+
+      {picked ? <Detail s={picked} c={picked.letters ? lettersOf(picked, moves[picked.id]) : null} /> : null}
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Other flags</h2>
+        <div className="ata-scroll"><table className="ata-t"><tbody>
+          {students.flatMap(s => s.flags.map((t, i) => <tr key={s.id + i}><td className="ata-nm">{i ? null : <Name s={s} />}</td><td>{t}</td></tr>))}
+        </tbody></table></div>
+      </section>
+
+      <section className="ata-sec">
+        <p className="ata-q">How was the sound quality?</p>
+        <div className="ata-scroll"><table className="ata-t">
+          <thead><tr><th>Student</th><th>{SOUND_KEYS.map(([k, t, c]) => <span key={k} className={"ata-l ata-key ata-" + c}>{t}</span>)}</th><th>Average</th></tr></thead>
+          <tbody>
+            {students.filter(s => s.letters).sort((x, y) => (x.peer || 9) - (y.peer || 9)).map(s => (
+              <tr key={s.id}>
+                <td className="ata-nm"><Name s={s} /></td>
+                <td>{s.peerN ? <div className="ata-seg ata-mini">{SOUND_KEYS.filter(([k]) => s.peerCnt[k]).map(([k, t, c]) => <div key={k} className={"ata-" + c} title={t} style={{ flex: s.peerCnt[k] + " 1 0" }}>{s.peerCnt[k]}</div>)}</div> : "No ratings"}</td>
+                <td>{s.peerN ? s.peer.toFixed(1) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      </section>
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Rules</h2>
+        <ul className="ata-ul">{[weightsSay(weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ul>
+      </section>
+    </Shell>
+  );
+}
+
+function Detail({ s, c }) {
+  const all = [...s.need, ...s.flags];
+  const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul></div> : null;
+  if (s.none) {
+    return (
+      <section id="ata-detail" className="ata-detail">
+        <h3 className="ata-h3">{s.name}</h3>
+        <p className="ata-hd">No audio story. Pre-production: {s.pre}. Reviews of classmates: {s.reviews}. Visual story: {s.visual.grade}, {s.visual.handed}.</p>
+        {flags}
+      </section>
+    );
+  }
+  const r = s.read;
+  const part = (t, o) => <p><strong>{t}{o.kind ? ", " + o.kind : ""}: {{ meets: "meets", partly: "partly", not: "not there" }[o.verdict]}{o.at ? ", " + o.at : ""}. </strong>{o.quote ? <q>{o.quote}</q> : null}</p>;
+  return (
+    <section id="ata-detail" className="ata-detail">
+      <h3 className="ata-h3">{s.name}</h3>
+      <p className="ata-hd"><strong>{s.headline.trim()}</strong>. {mmss(s.secs)}, handed in {s.handed}. <a className="pt-focus" href={"?review&st=" + encodeURIComponent(s.id)}>Open on the review page</a></p>
+      {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4"><Chip l={c[k]} />{t}</h4>{s.why[k].map(x => <p key={x}>{x}</p>)}</div>)}
+      <div><h4 className="ata-h4">The read</h4><p>{r.summary}</p>{part("Opener", r.opener)}{part("Thesis", r.thesis)}{part("Closer", r.closer)}</div>
+      <div><h4 className="ata-h4">Reporting</h4><p><strong>Interview. </strong>{r.interview.say}</p><p><strong>Structure. </strong>{r.structure.say}</p><p><strong>New information. </strong>{r.news.say}</p><p>{r.gaps}</p></div>
+      {r.style ? <div><h4 className="ata-h4">{STYLE_SAY[r.style.level]}</h4><p>{r.style.say}</p>{(r.style.quotes || []).map(x => <p key={x}><q>{x}</q></p>)}</div> : null}
+      <div>
+        <h4 className="ata-h4">Around the story</h4>
+        <p>Pre-production: {s.pre}.</p>
+        <p>Reviews of classmates: {s.reviews}{s.heard.length ? ". Share of each story played: " + s.heard.map(x => (x == null ? "no record" : x + "%")).join(", ") : ""}.</p>
+        <p>Visual story: {s.visual.grade}, {s.visual.handed}.</p>
+      </div>
+      {flags}
+    </section>
+  );
+}
+
+const T = TOKENS.TEXT, S = TOKENS.SURFACE, L = TOKENS.LINE, ST = TOKENS.STATE;
+const CSS = `
+.ata-p{font-size:17px;margin:0}
+.ata-sec{margin-top:40px;min-width:0}
+.ata-h{font-family:${TOKENS.FONT.label};font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px;padding-bottom:8px;border-bottom:3px solid ${T.primary};color:${T.primary}}
+.ata-seg{display:flex;gap:2px;height:44px;margin-top:16px}
+.ata-seg div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:${S.page};min-width:0;overflow:hidden;white-space:nowrap}
+.ata-mini{height:22px;margin:0;min-width:220px}
+.ata-scroll{overflow-x:auto}
+.ata-t{border-collapse:collapse;width:100%;font-size:16px;font-variant-numeric:tabular-nums;color:${T.primary}}
+.ata-t th{font-family:${TOKENS.FONT.label};font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid ${T.primary};vertical-align:bottom}
+.ata-t td{padding:9px 10px 9px 0;border-bottom:1px solid ${L.soft};vertical-align:top}
+.ata-t tr.on td{background:${S.sunk}}
+.ata-nm{font-weight:600;white-space:nowrap}
+.ata-name,.ata-th{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.ata-l{display:inline-block;min-width:38px;text-align:center;font-weight:700;font-size:15px;color:${S.page};padding:3px 6px;border-radius:4px}
+.ata-key{margin-right:6px;font-size:12px;letter-spacing:0;text-transform:none}
+.ata-pick{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;min-width:46px;text-align-last:center;font-family:inherit}
+.ata-pick.moved{outline:3px solid ${T.primary};outline-offset:1px}
+.ata-a{background:${ST.ok}}.ata-b{background:var(--ca-accent-ink)}.ata-c{background:${ST.warn}}.ata-d{background:${ST.late}}.ata-n{background:${T.secondary}}
+.ata-late{font-family:inherit;font-weight:600;font-size:14px;color:${T.primary};background:${S.sunk};border:1px solid ${L.strong};border-radius:4px;padding:3px 4px}
+.ata-bar{display:flex;align-items:center;gap:8px;min-width:130px}
+.ata-bar i{display:block;height:8px;background:${T.primary};border-radius:1px}
+.ata-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ata-pill{font-family:inherit;font-weight:600;font-size:15px;color:${T.primary};background:${S.sunk};border:1px solid ${L.strong};border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+.ata-pill[aria-pressed="true"]{background:${T.primary};color:${S.page};border-color:${T.primary}}
+.ata-said{font-size:15px;font-weight:600;color:${T.primary}}
+.ata-detail{margin-top:28px;border-top:3px solid ${T.primary};padding-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px 36px;font-size:16px;line-height:1.45;color:${T.primary}}
+.ata-detail>*{min-width:0}
+.ata-detail p{margin:0 0 8px}
+.ata-h3{font-family:var(--pt-serif);font-size:30px;font-weight:500;margin:0;line-height:1.05;grid-column:1/-1}
+.ata-hd{grid-column:1/-1;font-size:18px}
+.ata-hd a{color:var(--ca-accent-ink);font-weight:600}
+.ata-h4{font-family:${TOKENS.FONT.label};font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:10px;align-items:center}
+.ata-q{font-family:var(--pt-serif);font-size:28px;font-weight:500;margin:0 0 12px;line-height:1.1;color:${T.primary}}
+.ata-ul{margin:0;padding-left:20px;font-size:16px;line-height:1.45;color:${T.primary}}
+.ata-ul li{margin:2px 0}
+@media (max-width:640px){.ata-nm{white-space:normal}}
+`;

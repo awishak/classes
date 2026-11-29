@@ -51,6 +51,8 @@ import { AUDIO_STORY_KEY, AUDIO_STORY_TITLE, mountAudioStory } from "./audiostor
 import { AUDIO_PRE_KEY, AUDIO_PRE_TITLE, mountAudioPre } from "./audiostory/pre.jsx";
 import { PreReview as AudioPreReview, PreControl as AudioPreControl } from "./audiostory/prepages.jsx";
 import { AudioStoryReview, AudioStoryControl } from "./audiostory/storypages.jsx";
+import { AudioStoryTA } from "./audiostory/storyta.jsx";
+import { AudioStoryAI } from "./audiostory/storyai.jsx";
 import { AUDIO_DROP_KEY, AUDIO_DROP_TITLE, mountAudioDrop, DropReview } from "./audiostory/drop.jsx";
 import { CULTURE_GUIDE_KEY, CULTURE_GUIDE_TITLE, mountCultureGuide } from "./sitdown2/guide.jsx";
 import { CultureReview, CultureControl, CultureRead } from "./sitdown2/control.jsx";
@@ -115,7 +117,7 @@ export const LOCAL_WORKSHEETS = [
   // Andrew, 2026-11-12, after reading every student's feedback card: "okay
   // release it to students." Open to COMM 3 from then, with the feedback on
   // their pre-production at the top (the notes file's `released`).
-  { key: AUDIO_STORY_KEY, title: AUDIO_STORY_TITLE, mount: mountAudioStory, review: AudioStoryReview, control: AudioStoryControl, open: ["comm999", "comm3"], classes: ["comm3", "comm999"] },
+  { key: AUDIO_STORY_KEY, title: AUDIO_STORY_TITLE, mount: mountAudioStory, review: AudioStoryReview, control: AudioStoryControl, ta: AudioStoryTA, ai: AudioStoryAI, open: ["comm999", "comm3"], classes: ["comm3", "comm999"] },
   // The final project, both classes, built 2026-11-13. Step one is the
   // preferences sheet, due Wednesday, November 18: topics, sites, strengths,
   // a work preference and the people they would work with. review is the

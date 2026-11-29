@@ -93,6 +93,10 @@ export function assignmentTools(config, asg) {
   links[0] = { say: "Home", href: controlHref(config, asg.id), main: true };
   if (sheet.key === VISUAL_STORY_KEY && STORIES_CLASSES.includes(config.id)) links.push({ say: "Classmates' stories", href: storiesHref(config) });
   if (sheet.key === "audio-story" && AUDIO_REVIEW_CLASSES.includes(config.id)) links.push({ say: "Classmates' audio stories", href: audioStoriesHref(config) }, { say: "Who reviewed what", href: config.path + "/audio-reviews" });
+  // Andrew, 2026-11-28, of TA mode and the AI style page: "can you make this
+  // page and the ta page link from somewhere? come on." Both are on the
+  // strip of every page the audio story has, and on Grade Flow.
+  if (sheet.key === "audio-story" && config.id === "comm3") links.push({ say: "TA mode", href: config.path + "/worksheets/audio-story?ta" }, { say: "AI style", href: config.path + "/worksheets/audio-story?ai" });
   if (sheet.key === VISUAL_PRE_KEY) links.push({ say: "Second topic review", href: config.path + "/worksheets/" + VISUAL_PRE_2_KEY + "?review" });
   return links;
 }
@@ -110,7 +114,7 @@ export function challengePages(config, asg, data) {
   (Array.isArray(asg.links) ? asg.links : []).forEach(l => { if (l && l.href) out.push({ say: String(l.say || l.href), href: String(l.href), key: "link:" + l.href, outside: true }); });
   return out;
 }
-const keyOfLink = (l) => /\?review$/.test(l.href) ? "review" : /\?board$/.test(l.href) ? "board" : /\?control$/.test(l.href) ? "sheet-control" : /\/readout$/.test(l.href) ? "readout" : l.say === "Student view" ? "student" : "link:" + l.href;
+const keyOfLink = (l) => /\?ta$/.test(l.href) ? "ta" : /\?ai$/.test(l.href) ? "ai" : /\?review$/.test(l.href) ? "review" : /\?board$/.test(l.href) ? "board" : /\?control$/.test(l.href) ? "sheet-control" : /\/readout$/.test(l.href) ? "readout" : l.say === "Student view" ? "student" : "link:" + l.href;
 
 /** The strip of a challenge's pages, the current one lit. */
 export function PagesStrip({ config, asg, data, here }) {
