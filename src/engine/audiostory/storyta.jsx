@@ -28,13 +28,25 @@ const SOUND_KEYS = [["professional", "Professional", "a"], ["clean", "Clean", "b
 // Andrew, 2026-11-28, of sound at 35: "seems way too high. i think directions
 // work and story should be like 25-30% each." The file carries the weights,
 // so they change with a new copy of the file and no deploy.
-const WEIGHTS = { sound: 0.2, story: 0.3, dir: 0.25, work: 0.25 };
+//
+// Later that day: "i think work needs to be maybe 40 percent, and if someone
+// didn't turn in their pre-production they can't get higher than a D ... they
+// have to do pre-production to do well on this assignment", settled at D+.
+// Of sources: "you have to account for source type ... no sources is really
+// bad for this. the point is: you might have ideas to share, but if they are
+// just your ideas, where does your trustworthiness come from? so it should be
+// a dock of some sort ... it should lower directions i think. storytelling is
+// the components and 4-6 chapters." A student's row carries `cap` when the
+// overall has a ceiling.
+const WEIGHTS = { sound: 0.15, story: 0.25, dir: 0.2, work: 0.4 };
 const weightsSay = (w) => PARTS.map(([k, t]) => t + " " + Math.round(w[k] * 100)).join(", ") + ". Each letter counts A 4, A- 3.7, B+ 3.3, B 3, B- 2.7, C+ 2.3, C 2, and the overall is the nearest letter.";
 const RULES = [
   "Sound starts from classmates' answers to the sound question: Professional 4, Clean 3, Fine 2, Hard to hear 1. An average of 3.5 is A, 3.2 A-, 2.9 B+, 2.6 B, 2.3 B-, 2.0 C+. With fewer than three ratings it starts at B.",
   "Sound drops one step for a measured problem: 9 dB or more under the class's usual level, an interview or clip 9 dB off the narration, music 6 dB over the narration, or loud and at the ceiling. It drops one more step when the narrator's voice is the only sound.",
-  "Storytelling is the transcript read against the board: opener, thesis, closer, interview, structure, new information. No interview of their own lowers the letter.",
-  "Directions is A unless the story runs under three minutes, which is D.",
+  "Storytelling is the transcript read against the board: opener, thesis, closer, interview, structure, new information. No interview of their own lowers the letter. Fewer than four chapters lowers it one step. More than six is not lowered.",
+  "Directions is A unless the story runs under three minutes, which is D. Then sources: two or more that count keeps the letter, one lowers it a letter, none lowers it two.",
+  "A source that counts is academic work, news reporting, a record (government, archive, data), or a person, and an individual's YouTube, TikTok or Instagram counts as a person. The subject's own site, a blog or marketing page, a clip used as material, music, images and places to record do not count. Each source was sorted from its title and site as listed on the sheet; the links were not opened.",
+  "With no pre-production the overall is no higher than D+.",
   "Work is the pre-production grade (Complete 2, late or not quite 1, not submitted 0) plus reviews of classmates (5 or more 2, 3 or 4 is 1, 1 or 2 is half, none 0). 4 is A, 3 is B, 2 is C, under 2 is D.",
   "Late by 30 minutes or less is on time. Late by up to one day drops the overall one letter. Past one day is his call, and shows at one letter down until he rules.",
   "Nothing here was heard. Sound letters come from classmates' ratings and measured levels.",
@@ -49,7 +61,8 @@ const lettersOf = (s, m = {}) => ({ sound: m.sound || s.letters.sound, story: m.
 const finalOf = (s, m, w) => {
   if (!s.letters) return "";
   const c = lettersOf(s, m), b = near(PARTS.reduce((n, [k]) => n + w[k] * PT[c[k]], 0));
-  return c.late === "one" ? down(b, 3) : c.late === "two" ? down(b, 6) : b;
+  const l = c.late === "one" ? down(b, 3) : c.late === "two" ? down(b, 6) : b;
+  return s.cap && LS.indexOf(l) < LS.indexOf(s.cap) ? s.cap : l;
 };
 
 const Chip = ({ l }) => <span className={"ata-l ata-" + tone(l)}>{l || "NS"}</span>;
