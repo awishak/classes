@@ -245,7 +245,9 @@ let failedEarly = 0;
   if (!/stakeholder-map\?s=ann-a$/.test(ws("Ann A")[0]?.link || "")) { console.error("  FAIL  worksheet submits: Ann's submit does not open her own sheet"); failedEarly++; }
   if (ws("Cy C").length !== 1 || ws("Cy C")[0].id !== "h2" || !/\?s=cy-c$/.test(ws("Cy C")[0].link)) { console.error("  FAIL  worksheet submits: a hand entry on the worksheet does not open that student's sheet"); failedEarly++; }
   if (JSON.stringify(data) !== before) { console.error("  FAIL  worksheet submits: the stored class was changed"); failedEarly++; }
-  if (withWorksheetSubmits(data, cfg, null) !== data) { console.error("  FAIL  worksheet submits: no sheets should leave the class as it is"); failedEarly++; }
+  // Unread sheets mark the class and change nothing else, so a worksheet
+  // challenge is not called missed before its hand-ins are read.
+  { const u = withWorksheetSubmits(data, cfg, null); if (!u.worksheetsUnread || u.assignmentLog !== data.assignmentLog || data.worksheetsUnread) { console.error("  FAIL  worksheet submits: no sheets should mark the class unread and change nothing else"); failedEarly++; } }
 }
 
 // Submission pages: which assignments get one, their keys, and a submitted
