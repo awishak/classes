@@ -19,6 +19,10 @@
 //   instructor always; to a student only after the release, and only a
 //   student on the class roster. Andrew, 2026-11-30: "give me a
 //   page that shows me who is working together", for him and for students.
+//   The same day he asked for a page to show COMM 118 "the topics people are
+//   interested in", and said "everything": so the answer also carries
+//   all { email: [{ slot, topic, ok }] }, every topic on every sheet with his
+//   approval mark, and liked { email: ["example topic", ...] }.
 
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
@@ -58,17 +62,17 @@ async function topicsOf(cls, email) {
 }
 
 // Every placed student's topic lines in two reads: { email: { a: "..." } }.
-async function topicsOfAll(cls) {
+async function topicsOfAll(cls, field = "like.topic:*") {
   const s = await fetch(SUPABASE_URL + `/rest/v1/worksheet_sheets?select=id,viewer_id&worksheet_key=eq.${KEY}&group_key=eq.${cls}`, { headers: serviceHeaders() });
   const sheets = s.ok ? await s.json() : [];
   if (!sheets.length) return {};
   const who = new Map(sheets.map(x => [x.id, String(x.viewer_id || "").toLowerCase()]));
-  const a = await fetch(SUPABASE_URL + `/rest/v1/worksheet_answers?select=sheet_id,field,value,position,created_at&sheet_id=in.(${sheets.map(x => x.id).join(",")})&field=like.topic:*&order=position,created_at&limit=20000`, { headers: serviceHeaders() });
+  const a = await fetch(SUPABASE_URL + `/rest/v1/worksheet_answers?select=sheet_id,field,value,position,created_at&sheet_id=in.(${sheets.map(x => x.id).join(",")})&field=${field}&order=position,created_at&limit=20000`, { headers: serviceHeaders() });
   const rows = a.ok ? await a.json() : [];
   const slot = {};
   for (const r of rows) slot[r.sheet_id + "\u0000" + r.field + "\u0000" + (r.position || 0)] = r;
   const out = {};
-  Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => { const e = who.get(r.sheet_id), k = r.field.split(":")[1]; const m = (out[e] = out[e] || {}); m[k] = (m[k] || "") + r.value; });
+  Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => { const e = who.get(r.sheet_id), k = r.field.split(":")[1] || r.field; const m = (out[e] = out[e] || {}); m[k] = (m[k] || "") + r.value; });
   return out;
 }
 
@@ -120,7 +124,12 @@ export default async function handler(req, res) {
     const text = await topicsOfAll(cls);
     const topics = {};
     for (const id of [...inPair, ...solo]) { const list = SLOTS.filter(s => file.topics?.[id]?.[s]).map(s => String(text[id]?.[s] || "").trim()).filter(Boolean); if (list.length) topics[id] = list; }
-    return res.status(200).json({ ok: true, released: file.released === true, pairs, solo, topics });
+    const all = {};
+    for (const [id, t] of Object.entries(text)) { const list = SLOTS.map(s => ({ slot: s, topic: String(t[s] || "").trim(), ok: !!file.topics?.[id]?.[s] })).filter(x => x.topic); if (list.length) all[id] = list; }
+    const likedText = await topicsOfAll(cls, "eq.liked");
+    const liked = {};
+    for (const [id, t] of Object.entries(likedText)) { const list = String(t.liked || "").split("\n").map(x => x.trim()).filter(Boolean); if (list.length) liked[id] = list; }
+    return res.status(200).json({ ok: true, released: file.released === true, pairs, solo, topics, all, liked });
   }
 
   const body = req.method === "POST" ? readBody(req) || {} : {};
