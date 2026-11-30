@@ -82,6 +82,7 @@ const CSS = `
 .xb .topics{display:grid;gap:8px;margin-bottom:16px}
 .xb .topics .tile{font-weight:500;line-height:1.35;width:100%}
 .xb .team{font-size:17px;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--xa) 10%,transparent)}
+.xb .team.draft{margin:22px 0 4px}
 .xb .okmark{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:99px;font-weight:600;background:color-mix(in srgb,currentColor 12%,transparent)}
 .xb .okmark.yes{background:var(--xa);color:#fff}
 .xb .tile small{display:block;font-weight:400;color:var(--ink2);margin-top:5px;font-size:14px;line-height:1.3}
@@ -556,6 +557,8 @@ function Builder({ classId, viewer, as }) {
           {ALL_TOPICS.includes(classId) && PRE_ASKS.map(([k, say]) => <F key={k} label={say} area value={doc["q_" + k]} onChange={v => top({ ["q_" + k]: v })} />)}
           <h3>Cover image</h3>
           <ImageFields classId={classId} as={as} url={doc.cover?.url} alt={doc.cover?.alt} credit={doc.cover?.credit} noCap set={p => top({ cover: { ...(doc.cover || {}), ...p } })} />
+          {/* Andrew, 2026-11-30, above the pages, the film link and the file box. */}
+          {!full && <p className="team draft"><b>This is a first draft.</b> I want you to attempt something this week.</p>}
           {doc.way === "film" && <>
             <h3>Your film</h3>
             <F label="Link to the film" type="url" value={doc.film?.url} onChange={v => top({ film: { ...(doc.film || {}), url: v } })} placeholder="YouTube, Vimeo or Google Drive" />
