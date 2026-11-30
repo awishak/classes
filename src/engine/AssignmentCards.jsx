@@ -34,6 +34,7 @@ import { assignmentsOf, isProfileTask, profileComplete } from "./profileTask.js"
 import { genId } from "../utils.jsx";
 import { swatch } from "./colors.js";
 import { hasPage } from "./submissionPages.js";
+import { worksheetOf } from "./worksheetSubmits.js";
 import { SubmissionForm } from "./SubmissionPage.jsx";
 
 const F = TOKENS.FONT.body;
@@ -107,10 +108,14 @@ export function statusOf(config, data, asg, name, unseen, now = Date.now()) {
     return { state: letter ? "graded" : "none", letter, grade, comments, last: null, deadline: at,
       isNew: !!letter && unseen.has(asg.id), soon: false, late: false };
   }
+  // "checking": past due with nothing in the log, on a worksheet challenge
+  // whose hand-ins have not been read yet (worksheetSubmits.js). It is not a
+  // miss until the read says so.
+  const unread = !!data?.worksheetsUnread && worksheetOf(asg, config)?.classId === config.id;
   const state = isOngoing(asg) ? (letter ? "graded" : "ongoing")
     : letter ? "graded"
     : subs.length ? "turnedIn"
-    : at && at < now ? "missed"
+    : at && at < now ? (unread ? "checking" : "missed")
     : "open";
   const tone = dueState(asg.due)?.tone;
   // Late is judged on the first time it went in, not the last. lateness.js.

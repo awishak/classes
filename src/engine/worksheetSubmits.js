@@ -20,7 +20,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { gameClient } from "./gameClient.js";
 import { rosterOf, idOf } from "./roster.js";
-import { authHeaders } from "./session.js";
+import { authHeaders, accessToken } from "./session.js";
 import { savedPin } from "../InstructorGate.jsx";
 import { hasPage, sheetKeyOf } from "./submissionPages.js";
 
@@ -51,8 +51,19 @@ const alive = (log) => (log || []).filter(e => !e.deleted);
 // alone opens whoever is signed in, which for the instructor was his own test
 // sheet. Andrew, 2026-09-29: "when it says open their file, it's my file ...
 // you have to give the ability to look at anyone's file."
+//
+// Until the sheets have been read the class carries `worksheetsUnread`, and
+// statusOf (AssignmentCards.jsx) will not call a worksheet challenge missed
+// while it is set. Andrew, 2026-11-30: "students are saying their audio story
+// is showing as missing ... make sure that students don't see their work as
+// not completed if it actually was." The due date is known at once and the
+// hand-in a moment later, or never when the student's sign-in has gone stale.
 export function withWorksheetSubmits(data, config, sheets) {
-  if (!data || !sheets) return data;
+  if (!data) return data;
+  if (!sheets) {
+    const linked = (data.assignments || config.assignments || []).some(a => { const w = worksheetOf(a, config); return w && w.classId === config.id; });
+    return linked ? { ...data, worksheetsUnread: true } : data;
+  }
   const assignments = data.assignments || config.assignments || [];
   const byEmail = new Map(rosterOf(config, data).filter(s => s.email).map(s => [String(s.email).trim().toLowerCase(), s]));
   let al = null;
@@ -107,7 +118,10 @@ export function useWorksheetSheets(config, data) {
         const out = r.ok ? await r.json() : null;
         if (out?.ok) { if (alive) setSheets(out.sheets); return; }
       } catch { /* fall through to the student's own read */ }
-      // A student: their own sheet, under the rules.
+      // A student: their own sheet, under the rules. With no token the read
+      // goes out unsigned and comes back empty with no error, which is not
+      // the same as nothing handed in, so the sheets stay unread.
+      if (!(await accessToken())) return;
       const out = {};
       for (const key of keys.split(",")) {
         // first_submitted_at dates the submit (lateness.js); the read falls
