@@ -114,6 +114,31 @@ run against the live store; it was seen on the demo page (`&waiting=1`,
 `&stage=outline`, `&topics=0`, and `v=review&marked=1`). Existing COMM 999
 practice projects are outline-only until marked.
 
+## COMM 3 opened (2026-11-30)
+
+Andrew, before class: "give them all their topics", marked "approved or not
+approved", with who they work with, and "that pre production document can now
+be open." He had approved no COMM 3 topic.
+
+- `ALL_TOPICS = ["comm3"]` in `model.js`: the route sends every topic off the
+  team's sheets with `ok` (his approval mark). The tile says Approved or Not
+  approved yet ("yet" is Claude's word). COMM 118 still gets approved topics only.
+- Above the list: "You're working in a pair with ..." or "You're working
+  individually.", the preferences sheet's own sentences.
+- One more question, `PART_SAY`, saved as `doc.part`, kept out of the public
+  file, shown on `?review` as Their part. Not required for Done. His words:
+  "how are you going to be a part of this? Like, how is it gonna be special to
+  you? Where are you bringing to this that makes the site unique, that nobody
+  else would do?"
+- Released by `scripts/comm3-final-release.mjs --write` (11 pairs, 14 set to
+  individual; the 23 others in the 10:30 section are in no pair, all asked to
+  work alone or picked nobody who picked back, and get a project alone).
+  Opened by `scripts/final-project-open.mjs --write comm3` (class last: the
+  script drops a class given first when there is no --title).
+- The day plan for Nov 30 became "Today is about topics."
+  (`scripts/comm3-nov30-topics.mjs`; the editing-day text it replaced is in
+  the script's header).
+
 ## How it is stored
 
 No SQL was needed, and none should be added without a reason: files in
