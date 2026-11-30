@@ -40,7 +40,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
-import { CLASSES, PRACTICE, FINAL_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
+import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
 
 const BUCKET = "instructor";
 const MEDIA = "notes";
@@ -95,10 +95,11 @@ async function topicsFor(cls, file, makers, nameOf) {
   const keyOf = (m) => Object.keys(file.topics || {}).find(k => lower(k) === m) || m;
   const per = await Promise.all(makers.map(async m => {
     const marks = file.topics?.[keyOf(m)] || {};
-    const slots = SLOTS.filter(x => marks[x]);
+    const every = ALL_TOPICS.includes(cls);
+    const slots = SLOTS.filter(x => every || marks[x]);
     if (!slots.length) return [];
     const text = await topicLines(cls, m);
-    return slots.map(x => ({ key: m + ":" + x, by: nameOf.get(m) || "", topic: String(text[x] || "").trim() })).filter(t => t.topic);
+    return slots.map(x => ({ key: m + ":" + x, by: nameOf.get(m) || "", topic: String(text[x] || "").trim(), ...(every ? { ok: !!marks[x] } : {}) })).filter(t => t.topic);
   }));
   return per.flat();
 }
@@ -110,7 +111,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", topic: doc.topic || null } : {}),
+  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", topic: doc.topic || null, part: doc.part || "" } : {}),
 });
 
 async function listDocs(cls) {

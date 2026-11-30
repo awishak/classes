@@ -23,6 +23,12 @@ export const OUTLINE_DUE = "2026-12-03T23:59:00-08:00";
 
 export const CLASSES = { comm3: "comm3-f26-v1", comm118: "comm118-f26-v1", comm999: "comm999-v1" };
 export const PRACTICE = ["comm999"];
+// Andrew, 2026-11-30, COMM 3: "for a lot of people, I did not go through and
+// approve topics ... So just, like, give them all their topics", each one
+// "approved or not approved". In these classes pre-production lists every
+// topic off the sheet with its mark, and asks his question (PART_SAY).
+export const ALL_TOPICS = ["comm3"];
+export const PART_SAY = "How are you going to be a part of this? How is it going to be special to you? What are you bringing to this that makes it unique, that nobody else would do?";
 
 export const WAYS = [
   { id: "exhibit", name: "Exhibit" },
@@ -292,7 +298,7 @@ export function mergeDocs(server, incoming) {
 
 /** What a reader gets: the file without the makers' private parts. */
 export function publicDoc(doc) {
-  const { who, preview, makers, gone, at, topic, ...rest } = doc || {};
+  const { who, preview, makers, gone, at, topic, part, ...rest } = doc || {};
   return rest;
 }
 

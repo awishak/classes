@@ -20,7 +20,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Reader, { useExhibitFonts } from "./reader.jsx";
-import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
+import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
 import { ENGINE } from "../../config/registry.js";
 
@@ -81,6 +81,9 @@ const CSS = `
 .xb .tile:hover{transform:translateY(-2px)}
 .xb .topics{display:grid;gap:8px;margin-bottom:16px}
 .xb .topics .tile{font-weight:500;line-height:1.35;width:100%}
+.xb .team{font-size:17px;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--xa) 10%,transparent)}
+.xb .okmark{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:99px;font-weight:600;background:color-mix(in srgb,currentColor 12%,transparent)}
+.xb .okmark.yes{background:var(--xa);color:#fff}
 .xb .tile small{display:block;font-weight:400;color:var(--ink2);margin-top:5px;font-size:14px;line-height:1.3}
 .xb .tile[aria-pressed="true"]{background:var(--xa);box-shadow:none;color:#fff}
 .xb .tile[aria-pressed="true"] small{color:#fff}
@@ -390,6 +393,7 @@ function Builder({ classId, viewer, as }) {
   const [err, setErr] = useState("");
   const [locked, setLocked] = useState(false);
   const [waiting, setWaiting] = useState(false);   // the teams and topics are not released yet
+  const [me, setMe] = useState("");
   const [topics, setTopics] = useState([]);        // the topics approved for this team
   const [full, setFull] = useState(true);          // false until he marks this team's outline complete
   const [saved, setSaved] = useState("Saved");
@@ -416,7 +420,7 @@ function Builder({ classId, viewer, as }) {
 
   useEffect(() => {
     let on = true;
-    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setTopics(out.topics || []); setFull(all); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
+    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
       .catch(e => on && setErr(e.message));
     return () => { on = false; };
   }, [classId, as]);
@@ -536,9 +540,11 @@ function Builder({ classId, viewer, as }) {
         {step === "outline" && <>
           {blank && <div className="hello"><b>Start with pre-production.</b>Pick how you are making your project, give the project a headline and a summary, then name your pages. Pre-production is due {dateSay(OUTLINE_DUE)}.<br /><a href={`/${classId}/exhibits/sample`} target="_blank" rel="noopener">See a finished sample</a></div>}
           {!full && <p className="say">The rest of the builder opens once Dr. Ishak marks your pre-production complete.</p>}
+          {ALL_TOPICS.includes(classId) && !doc.staff && <p className="team">{(doc.makers || []).length > 1 ? <>You're working in a pair with <b>{(doc.names || []).filter((n, i) => (doc.makers || [])[i] !== me).join(" and ")}</b>.</> : "You're working individually."}</p>}
           <h3>Your topic</h3>
-          {topics.length > 0 && <div className="topics">{topics.map(t => <button type="button" className="tile" key={t.key} aria-pressed={topic.key === t.key} onClick={() => setTopic({ key: t.key, text: t.topic })}>{t.topic}{(doc.makers || []).length > 1 && t.by && <small>From {t.by}</small>}</button>)}</div>}
+          {topics.length > 0 && <div className="topics">{topics.map(t => <button type="button" className="tile" key={t.key} aria-pressed={topic.key === t.key} onClick={() => setTopic({ key: t.key, text: t.topic })}>{t.topic}{(typeof t.ok === "boolean" || ((doc.makers || []).length > 1 && t.by)) && <small>{typeof t.ok === "boolean" && <span className={"okmark" + (t.ok ? " yes" : "")}>{t.ok ? "Approved" : "Not approved yet"}</span>}{(doc.makers || []).length > 1 && t.by ? "From " + t.by : ""}</small>}</button>)}</div>}
           <F label={topics.length ? "Modification" : "Topic"} area value={topic.change} onChange={v => setTopic({ change: v })} />
+          {ALL_TOPICS.includes(classId) && <F label={PART_SAY} area value={doc.part} onChange={v => top({ part: v })} />}
           <h3>How you are making your project</h3>
           <div className="tiles">{WAYS.map(w => <button type="button" className="tile" key={w.id} aria-pressed={doc.way === w.id} onClick={() => { top({ way: w.id }); toast(w.name + " chosen"); }}>{w.name}<small>{w.id === "exhibit" ? "Built here, page by page" : w.id === "film" ? "One video, linked" : "A file you made"}</small></button>)}</div>
           <F label="Headline" value={doc.headline} onChange={v => top({ headline: v })} />
