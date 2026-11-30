@@ -169,7 +169,7 @@ export default async function handler(req, res) {
         if (!lockOf(state, id)) await writeJson(fileFor(cls, id), doc);
       }
       const topics = staff ? [] : await topicsFor(cls, team.file, makers, nameOf);
-      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full: staff || state.outlines?.[id] === true });
+      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full: (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true });
     }
     const id = idOfSlug(q.id);
     if (!id) return res.status(400).json({ ok: false, error: "Which project?" });

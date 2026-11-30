@@ -137,6 +137,10 @@ const CSS = `
 .xb .note small{color:var(--ink3);display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px}
 .xb .lock{background:#fdf1e6;color:#7c3a05;font-weight:600;padding:12px 20px}
 .xb .flip{display:none}
+.xb.pre{display:block;overflow-y:auto}
+.xb.pre .view,.xb.pre .meterbar,.xb.pre .steps,.xb.pre .flip{display:none}
+.xb.pre .side{max-width:760px;margin:0 auto;border-right:0;min-height:100%}
+.xb.pre .pane{overflow:visible}
 .xb .load{grid-column:1/-1;display:grid;place-items:center;font:500 26px var(--serif);color:var(--ink2)}
 .xb .picker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .xb .picker button{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 12px;align-items:center;text-align:left;background:var(--card);border:0;box-shadow:inset 0 0 0 1px var(--ls);border-radius:16px;padding:12px;cursor:pointer;color:var(--ink);transition:transform .1s ease, box-shadow .1s ease}
@@ -524,14 +528,14 @@ function Builder({ classId, viewer, as }) {
   const around = (b, node) => <div data-b={b.id} className={"pick" + (sel === b.id ? " on" : "")} onClick={() => { if (!full) return; setFresh(""); setSel(b.id); setStep("build"); setShowView(false); }}>{node || <div className="ghostb">{blockName(b.t)}, beside the text below</div>}</div>;
   const fix = (l) => goStep(FIX[l.id] || (exhibit ? "build" : "outline"));
 
-  return <Toast.Provider value={toast}><div className={"xb" + (showView ? " show-view" : "")} style={skin}>
+  return <Toast.Provider value={toast}><div className={"xb" + (!full ? " pre" : showView ? " show-view" : "")} style={skin}>
     <style>{CSS}</style>
     <div className="side">
       {locked && <div className="lock">The final project closed on {dateSay(FINAL_DUE)}. Here is what you turned in.</div>}
       <div className="top">
         <div className="row"><a className="back" href={`/${classId}`}>Back to class</a><span className={"saved" + (saved === "Not saved" ? " bad" : "") + (saved === "Saving" ? " busy" : "")} role="status">{saved}</span></div>
-        <div className="name">{doc.headline || "Final project"}</div>
-        <div className="due">{(doc.names || []).join(" and ")} · Locks {dateSay(FINAL_DUE)} {daysLeft(FINAL_DUE) && <span className="left">· {daysLeft(FINAL_DUE)}</span>}</div>
+        <div className="name">{!full ? "Final pre-production document" : doc.headline || "Final project"}</div>
+        <div className="due">{(doc.names || []).join(" and ")} · {!full ? "Due" : "Locks"} {dateSay(!full ? OUTLINE_DUE : FINAL_DUE)} {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE) && <span className="left">· {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE)}</span>}</div>
         <div className="meterbar" role="img" aria-label={`${done} of ${list.length} on the checklist`}><i style={{ width: (list.length ? (done / list.length) * 100 : 0) + "%" }} /></div>
         <div className="steps">{STEPS.map(([id, name]) => <button type="button" key={id} aria-current={step === id} onClick={() => goStep(id)}>{name}{id === "outline" && outlineDone(doc) && <span className="dot" />}{id === "check" && done === list.length && <span className="dot" />}</button>)}
           <button type="button" className="flip" onClick={() => setShowView(true)}>See the page</button></div>
