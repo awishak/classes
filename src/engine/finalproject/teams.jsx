@@ -67,7 +67,7 @@ export default function FinalTeams({ config, roster, viewer }) {
     return () => { alive = false; };
   }, [config.id]);
 
-  const shell = (inside) => <div className="ft"><style>{CSS}</style><div className="ft-in"><h1>Who is working together</h1>{inside}</div></div>;
+  const shell = (inside) => <div className="ft"><style>{CSS}</style><div className="ft-in"><div className="ft-top"><h1>Who is working together</h1><a className="ft-go" href={"/" + config.id + "/worksheets/" + M.FINAL_PROJECT_KEY}>Final pre-production document</a></div>{inside}</div></div>;
   if (error) return shell(<p className="ft-say">{error}</p>);
   if (!got) return shell(<p className="ft-say">Loading.</p>);
   if (!got.released && !staff) return shell(<p className="ft-say">The teams are not released yet.</p>);
@@ -130,6 +130,9 @@ const CSS = `
 .ft-in{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
 .ft h1{margin:0;font-size:34px;font-weight:600;letter-spacing:-.015em;line-height:1.1}
 .ft h2{margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.ft-top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.ft-go{font-size:16px;font-weight:600;min-height:44px;padding:0 22px;border-radius:999px;background:var(--pair);color:#052e1f;text-decoration:none;display:inline-flex;align-items:center;transition:transform .12s,filter .15s}
+.ft-go:hover{filter:brightness(1.08)}.ft-go:active{transform:scale(.96)}.ft-go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ft-say{font-size:17px;color:var(--dim);margin:0}
 .ft-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ft-tab{font:inherit;font-size:15px;font-weight:600;min-height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:transform .12s,background .15s,border-color .15s}
