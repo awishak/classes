@@ -23,6 +23,7 @@ import Reader, { useExhibitFonts } from "./reader.jsx";
 import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, PRE_ASKS, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
 import { ENGINE } from "../../config/registry.js";
+import { defaultCopy } from "../finalproject/sheet.jsx";
 
 const CSS = `
 /* The builder in the class site's own look: the theme's paper, cards and
@@ -81,6 +82,8 @@ const CSS = `
 .xb .tile:hover{transform:translateY(-2px)}
 .xb .topics{display:grid;gap:8px;margin-bottom:16px}
 .xb .topics .tile{font-weight:500;line-height:1.35;width:100%}
+.xb .tile .tpart{display:block;font-weight:400;font-size:15px;line-height:1.4;margin-top:10px;white-space:pre-wrap}
+.xb .tile .tpart i{display:block;font-style:normal;font-size:13px;opacity:.7;margin-bottom:2px}
 .xb .team{font-size:17px;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--xa) 10%,transparent)}
 .xb .team.draft{margin:22px 0 4px}
 .xb .okmark{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:99px;font-weight:600;background:color-mix(in srgb,currentColor 12%,transparent)}
@@ -548,7 +551,7 @@ function Builder({ classId, viewer, as }) {
           {ALL_TOPICS.includes(classId) && !doc.staff && <p className="team">{(doc.makers || []).length > 1 ? <>You're working in a pair with <b>{(doc.names || []).filter((n, i) => (doc.makers || [])[i] !== me).join(" and ")}</b>.</> : "You're working individually."}</p>}
           {!doc.staff && <p className="team"><a href={"/" + classId + "/worksheets/final-prefs?all"} style={{ color: "inherit", fontWeight: 600 }}>Who is working together</a></p>}
           <h3>Your topic</h3>
-          {topics.length > 0 && <div className="topics">{topics.map(t => <button type="button" className="tile" key={t.key} aria-pressed={topic.key === t.key} onClick={() => setTopic({ key: t.key, text: t.topic })}>{t.topic}{(typeof t.ok === "boolean" || ((doc.makers || []).length > 1 && t.by)) && <small>{typeof t.ok === "boolean" && <span className={"okmark" + (t.ok ? " yes" : "")}>{t.ok ? "Approved" : "Not approved yet"}</span>}{(doc.makers || []).length > 1 && t.by ? "From " + t.by : ""}</small>}</button>)}</div>}
+          {topics.length > 0 && <div className="topics">{topics.map(t => <button type="button" className="tile" key={t.key} aria-pressed={topic.key === t.key} onClick={() => setTopic({ key: t.key, text: t.topic })}>{t.topic}{(t.parts || []).map(p => <span className="tpart" key={p.k}><i>{defaultCopy(classId)[p.k + "Ask"]}</i>{p.text}</span>)}{(typeof t.ok === "boolean" || ((doc.makers || []).length > 1 && t.by)) && <small>{typeof t.ok === "boolean" && <span className={"okmark" + (t.ok ? " yes" : "")}>{t.ok ? "Approved" : "Not approved yet"}</span>}{(doc.makers || []).length > 1 && t.by ? "From " + t.by : ""}</small>}</button>)}</div>}
           <F label={topics.length ? "Modification" : "Topic"} area value={topic.change} onChange={v => setTopic({ change: v })} />
           {ALL_TOPICS.includes(classId) && <F label={PART_SAY} area value={doc.part} onChange={v => top({ part: v })} />}
           <h3>How you are making your project</h3>

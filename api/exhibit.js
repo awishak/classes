@@ -78,16 +78,29 @@ async function teamOf(cls, email) {
 }
 // One student's topic lines off the preferences sheet, { a: "..." }. The same read final-project.js makes.
 const SLOTS = ["a", "b", "c"];
+// Everything a student wrote under a topic on the preferences sheet, in the
+// sheet's order: COMM 3's why, angle and justice, COMM 118's worth, audience,
+// concepts and questions. Andrew, 2026-11-30: "topics on the pre-production
+// page should also have students descriptions and stuff right? all their info
+// they put in."
+const TOPIC_PARTS = ["why", "angle", "justice", "worth", "audience", "concepts", "ask"];
 async function topicLines(cls, email) {
   const s = await fetch(SUPABASE_URL + `/rest/v1/worksheet_sheets?select=id&worksheet_key=eq.final-prefs&group_key=eq.${cls}&viewer_id=eq.${encodeURIComponent(email)}`, { headers: serviceHeaders() });
   const [sheet] = s.ok ? await s.json().catch(() => []) : [];
   if (!sheet) return {};
-  const a = await fetch(SUPABASE_URL + `/rest/v1/worksheet_answers?select=field,value,position,created_at&sheet_id=eq.${sheet.id}&field=like.topic:*&order=position,created_at`, { headers: serviceHeaders() });
+  const a = await fetch(SUPABASE_URL + `/rest/v1/worksheet_answers?select=field,value,position,created_at&sheet_id=eq.${sheet.id}&field=like.*:*&order=position,created_at`, { headers: serviceHeaders() });
   const rows = a.ok ? await a.json().catch(() => []) : [];
   const slot = {};
   for (const r of rows) slot[r.field + "\u0000" + (r.position || 0)] = r;
-  const out = {};
-  Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => { const k = r.field.split(":")[1]; out[k] = (out[k] || "") + r.value; });
+  const out = {}, parts = {};
+  Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => {
+    const [f, k] = r.field.split(":");
+    if (f === "topic") out[k] = (out[k] || "") + r.value;
+    else if (TOPIC_PARTS.includes(f)) { const m = (parts[k] = parts[k] || {}); m[f] = (m[f] || "") + r.value; }
+  });
+  // What the student wrote under each topic, kept off the plain map so the
+  // callers that read out.a as a line still do.
+  Object.defineProperty(out, "parts", { value: parts, enumerable: false });
   return out;
 }
 // Every topic he approved for the team: [{ key, by, topic }], a pair's six at most.
@@ -99,7 +112,7 @@ async function topicsFor(cls, file, makers, nameOf) {
     const slots = SLOTS.filter(x => every || marks[x]);
     if (!slots.length) return [];
     const text = await topicLines(cls, m);
-    return slots.map(x => ({ key: m + ":" + x, by: nameOf.get(m) || "", topic: String(text[x] || "").trim(), ...(every ? { ok: !!marks[x] } : {}) })).filter(t => t.topic);
+    return slots.map(x => ({ key: m + ":" + x, by: nameOf.get(m) || "", topic: String(text[x] || "").trim(), parts: TOPIC_PARTS.map(k => ({ k, text: String(text.parts?.[x]?.[k] || "").trim() })).filter(p => p.text), ...(every ? { ok: !!marks[x] } : {}) })).filter(t => t.topic);
   }));
   return per.flat();
 }
