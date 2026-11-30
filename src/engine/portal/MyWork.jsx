@@ -414,7 +414,8 @@ export function ChallengePage({ config, data, update, name, id, go }) {
   // A second topic, on its own page: start one, or get back to the one started.
   const second = usePreStanding(isPre ? config : null, VISUAL_PRE_2_KEY);
   const viewer = email ? { id: String(email).trim().toLowerCase(), name } : null;
-  const mine = sheet && viewer && sheet.classId === config.id
+  // The preferences sheet is a wide page and does not fit this card (Andrew, 2026-11-30: "it's all squished"); its button opens the whole page, read only once closed.
+  const mine = sheet && viewer && sheet.classId === config.id && sheet.key !== "final-prefs"
     ? <MySheet config={config} worksheetKey={sheet.key} viewer={viewer} photos={photos} classmates={rosterOf(config, data).map(s => s.name).filter(n => n && n !== name && !isLurker(n))} theme={sheetTheme} />
     : null;
   const sheetBtn = sheet ? (

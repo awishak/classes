@@ -163,7 +163,8 @@ export function MySheet({ config, worksheetKey, viewer, photos = {}, classmates 
       } catch { if (alive) setState("failed"); }
     })();
     return () => { alive = false; if (sheet) sheet.destroy(); };
-  }, [config, worksheetKey, viewer.id, viewer.name, names, pics, theme]);
+  // Not `config` itself: a new object for the same class would tear the sheet down and put the reader back at the top.
+  }, [config.id, config.storageKey, config.accent, config.accentLight, config.accentDark, worksheetKey, viewer.id, viewer.name, names, pics, theme]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (state === "none") return fallback;
   if (state === "loading") return null;
   return (
