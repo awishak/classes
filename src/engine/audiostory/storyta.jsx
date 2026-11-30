@@ -18,6 +18,7 @@ import { authHeaders } from "../session.js";
 import { savedPin } from "../../InstructorGate.jsx";
 import { Shell, useInstructorRead } from "./control.jsx";
 import * as TOKENS from "../tokens.js";
+import { schedulingLinkOf } from "../../instructors.js";
 
 const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
 const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
@@ -50,9 +51,9 @@ const RULES = [
   "A source that counts is academic work, news reporting, a record (government, archive, data), or a person, and an individual's YouTube, TikTok or Instagram counts as a person. The subject's own site, a blog or marketing page, a clip used as material, music, images and places to record do not count. Each source was sorted from its title and site as listed on the sheet; the links were not opened.",
   "The interviewee in a story counts as one person, listed under sources or not.",
   "With no source that counts the overall is no higher than B-. With one, no higher than B+.",
-  "With no pre-production the overall is no higher than D+.",
+  "With no pre-production the overall is no higher than D+, and a late lowering comes off that D+ and stops at D.",
   "Work is the pre-production grade (Complete 2, late or not quite 1, not submitted 0) plus reviews of classmates (5 or more 2, 3 or 4 is 1, 1 or 2 is half, none 0). 4 is A, 3 is B, 2 is C, under 2 is D.",
-  "Late by 30 minutes or less is on time. Late by up to one day drops the overall one letter. Past one day is his call, and shows at one letter down until he rules.",
+  "Late by 30 minutes or less is on time. Late by up to one day drops the overall one letter. Past one day drops it two, and a minute past the one-day line is past it.",
   "Nothing here was heard. Sound letters come from classmates' ratings and measured levels.",
 ];
 
@@ -65,9 +66,61 @@ const lettersOf = (s, m = {}) => ({ sound: m.sound || s.letters.sound, story: m.
 const finalOf = (s, m, w) => {
   if (!s.letters) return "";
   const c = lettersOf(s, m), b = near(PARTS.reduce((n, [k]) => n + w[k] * PT[c[k]], 0));
-  const l = c.late === "one" ? down(b, 3) : c.late === "two" ? down(b, 6) : b;
-  return s.cap && LS.indexOf(l) < LS.indexOf(s.cap) ? s.cap : l;
+  // Andrew, 2026-11-30, of late with no pre-production: "yeah, they do
+  // stack." The D+ ceiling comes first and the late lowering comes off it.
+  // A source ceiling is still applied after the late lowering.
+  const ceil = (x) => (s.cap && LS.indexOf(x) < LS.indexOf(s.cap) ? s.cap : x);
+  const pre = s.pre === "Not submitted", n = c.late === "one" ? 3 : c.late === "two" ? 6 : 0;
+  // "yeah i guess we could give a floor of D": the stacked lowering stops at D.
+  const floor = (x) => (LS.indexOf(x) > LS.indexOf("D") ? "D" : x);
+  return pre ? floor(down(ceil(b), n)) : ceil(down(b, n));
 };
+
+// The explanation a student reads above the four-part comments when the
+// overall was lowered. Andrew, 2026-11-30: "i want to be clear about this
+// with headings to students in their grade report", "in one block with
+// multiple parts", and of the opening: "here's an explanation of your grade.
+// your work needs to be held to the standards of ..." with the appeal to the
+// people they will work for. Each part ends on the letter after it, in the
+// order the overall is worked out, so the last letter is the overall.
+const NOTICE_OPEN = "Here's an explanation of your grade. Your work needs to be held to the standards of a university class, because the people you will work for after this will hold you to deadlines and directions too.";
+const noticeOf = (s, m, w, due) => {
+  if (!s.letters) return null;
+  const c = lettersOf(s, m), final = finalOf(s, m, w);
+  const over = (dir) => near(PARTS.reduce((n, [k]) => n + w[k] * PT[k === "dir" ? dir : c[k]], 0));
+  const ceil = (x, cap) => (cap && LS.indexOf(x) < LS.indexOf(cap) ? cap : x);
+  const moved = !!(m && m.dir), short = s.secs < 180, n = s.sources ? s.sources.count : 2, pre = s.pre === "Not submitted";
+  const lateN = c.late === "one" ? 3 : c.late === "two" ? 6 : 0;
+  const clean = over(moved ? c.dir : "A"), b = over(c.dir), steps = [];
+  let cur = clean;
+  const add = (h, say, tail, after) => { steps.push({ h, say, tail, from: cur, after }); cur = after; };
+  const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. Your story has " + (n ? "one source that counts. A story with one source cannot be above a B+." : "none. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
+  const late = (after) => add("Late", "Your story came in " + s.handed + ". It was due " + due + ". A late assignment is supposed to be capped at 50%, which is an F. I lowered your grade by this guideline instead: 30 minutes or less is no change, up to one day is one letter down, more than one day is two letters down.", "With the late lowering", after);
+  if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "Under three minutes", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
+  if (pre) {
+    if (n < 2) sources(ceil(b, n ? "B+" : "B-"));
+    add("No pre-production", "I am not supposed to grade this at all if you do not complete pre-production. I graded it, with the overall no higher than D+.", "Without pre-production", ceil(cur, "D+"));
+    if (lateN) late(final);
+  } else {
+    if (lateN) late(n < 2 ? down(cur, lateN) : final);
+    if (n < 2) sources(final);
+  }
+  if (!steps.length) return null;
+  steps[steps.length - 1].after = final;
+  let said = false;
+  return steps.map(x => {
+    let text = x.say;
+    if (x.after !== x.from) { text += (said ? " " : " Your story graded at " + x.from + ". ") + x.tail + " it is " + x.after + "."; said = true; }
+    return { h: x.h, text };
+  });
+};
+const Notice = ({ parts, link }) => (
+  <div className="ata-note">
+    <p>{NOTICE_OPEN}</p>
+    {parts.map(x => <div key={x.h}><h4 className="ata-h4">{x.h}</h4><p>{x.text}</p></div>)}
+    <p><a className="pt-focus" href={link}>Meet with me</a></p>
+  </div>
+);
 
 const Chip = ({ l }) => <span className={"ata-l ata-" + tone(l)}>{l || "NS"}</span>;
 
@@ -108,6 +161,8 @@ export function AudioStoryTA({ config }) {
 
   const weights = file.weights || WEIGHTS;
   const fin = (s) => finalOf(s, moves[s.id], weights);
+  const link = schedulingLinkOf(config);
+  const notice = (s) => noticeOf(s, moves[s.id], weights, file.due);
   const counts = {};
   students.forEach(s => { const f = s.letters ? fin(s) : "NS"; counts[f] = (counts[f] || 0) + 1; });
   const watch = students.filter(s => s.group.length).sort((x, y) => (y.group.includes("named") - x.group.includes("named")) || x.name.localeCompare(y.name));
@@ -190,7 +245,14 @@ export function AudioStoryTA({ config }) {
         </table></div>
       </section>
 
-      {picked ? <Detail s={picked} c={picked.letters ? lettersOf(picked, moves[picked.id]) : null} /> : null}
+      {picked ? <Detail s={picked} c={picked.letters ? lettersOf(picked, moves[picked.id]) : null} notice={notice(picked)} link={link} /> : null}
+
+      <section className="ata-sec">
+        <h2 className="ata-h">Grade explanations</h2>
+        {students.filter(s => notice(s)).sort((x, y) => x.name.localeCompare(y.name)).map(s => (
+          <div key={s.id} className="ata-noterow"><h3 className="ata-h3"><Name s={s} /> <Chip l={fin(s)} /></h3><Notice parts={notice(s)} link={link} /></div>
+        ))}
+      </section>
 
       <section className="ata-sec">
         <h2 className="ata-h">Other flags</h2>
@@ -223,7 +285,7 @@ export function AudioStoryTA({ config }) {
   );
 }
 
-function Detail({ s, c }) {
+function Detail({ s, c, notice, link }) {
   const all = [...s.need, ...s.flags];
   const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul></div> : null;
   if (s.none) {
@@ -241,6 +303,7 @@ function Detail({ s, c }) {
     <section id="ata-detail" className="ata-detail">
       <h3 className="ata-h3">{s.name}</h3>
       <p className="ata-hd"><strong>{s.headline.trim()}</strong>. {mmss(s.secs)}, handed in {s.handed}. <a className="pt-focus" href={"?review&st=" + encodeURIComponent(s.id)}>Open on the review page</a></p>
+      {notice ? <div className="ata-wide"><h4 className="ata-h4">Grade explanation</h4><Notice parts={notice} link={link} /></div> : null}
       {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4"><Chip l={c[k]} />{t}</h4>{s.why[k].map(x => <p key={x}>{x}</p>)}</div>)}
       <div><h4 className="ata-h4">The read</h4><p>{r.summary}</p>{part("Opener", r.opener)}{part("Thesis", r.thesis)}{part("Closer", r.closer)}</div>
       <div><h4 className="ata-h4">Reporting</h4><p><strong>Interview. </strong>{r.interview.say}</p><p><strong>Structure. </strong>{r.structure.say}</p><p><strong>New information. </strong>{r.news.say}</p><p>{r.gaps}</p></div>
@@ -288,6 +351,10 @@ const CSS = `
 .ata-detail p{margin:0 0 8px}
 .ata-h3{font-family:var(--pt-serif);font-size:30px;font-weight:500;margin:0;line-height:1.05;grid-column:1/-1}
 .ata-hd{grid-column:1/-1;font-size:18px}
+.ata-wide{grid-column:1/-1}
+.ata-note{max-width:720px;font-size:16px;line-height:1.5;color:${T.primary};border-left:3px solid ${L.strong};padding-left:16px}
+.ata-note p{margin:0 0 12px}.ata-note a{color:var(--ca-accent-ink);font-weight:600}
+.ata-noterow{margin:0 0 30px}.ata-noterow .ata-h3{display:flex;gap:10px;align-items:center;margin:0 0 10px}
 .ata-hd a{color:var(--ca-accent-ink);font-weight:600}
 .ata-h4{font-family:${TOKENS.FONT.label};font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:10px;align-items:center}
 .ata-q{font-family:var(--pt-serif);font-size:28px;font-weight:500;margin:0 0 12px;line-height:1.1;color:${T.primary}}
