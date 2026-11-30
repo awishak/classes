@@ -60,6 +60,7 @@ import { FINAL_PREFS_KEY, FINAL_PREFS_TITLE, FINAL_PRE_KEY, FINAL_PRE_TITLE, FIN
 import { mountFinalPrefs, mountSoon } from "./finalproject/sheet.jsx";
 import FinalReview from "./finalproject/review.jsx";
 import FinalControl from "./finalproject/control.jsx";
+import FinalTeams from "./finalproject/teams.jsx";
 import { mountExhibit } from "./exhibit/builder.jsx";
 import { ExhibitReview, ExhibitControl } from "./exhibit/pages.jsx";
 
@@ -123,8 +124,9 @@ export const LOCAL_WORKSHEETS = [
   // a work preference and the people they would work with. review is the
   // board of faces where he pairs students and approves topics (add &demo for
   // made-up answers), control is how every rule works. COMM 999 only until
-  // he opens the sheet. Steps three and four are closed stubs.
-  { key: FINAL_PREFS_KEY, title: FINAL_PREFS_TITLE, mount: mountFinalPrefs, review: FinalReview, control: FinalControl, open: ["comm999"], classes: ["comm3", "comm118", "comm999"] },
+  // he opens the sheet. Steps three and four are closed stubs. all is who is
+  // working together, the page every student can open at ?all (2026-11-30).
+  { key: FINAL_PREFS_KEY, title: FINAL_PREFS_TITLE, mount: mountFinalPrefs, review: FinalReview, control: FinalControl, all: FinalTeams, open: ["comm999"], classes: ["comm3", "comm118", "comm999"] },
   { key: FINAL_PRE_KEY, title: FINAL_PRE_TITLE, mount: mountSoon(FINAL_PRE_TITLE), open: false, classes: ["comm3", "comm118", "comm999"] },
   // The final project builder, built 2026-11-23 (src/engine/exhibit): an
   // exhibit, a film or the student's own HTML, with the outline as its first

@@ -670,6 +670,7 @@ export default function FinalReview({ config, worksheetKey, roster }) {
         <div className="fp-titles">
           <h1>{M.FINAL_PREFS_TITLE}{demo ? <span className="fp-pill fp-demo">Demo</span> : null}</h1>
           {sections.length > 1 ? <div className="fp-tabs" role="tablist">{sections.map(s => <button key={s} type="button" role="tab" aria-selected={s === section} className={"fp-tab" + (s === section ? " fp-set" : "")} onClick={() => { setSection(s); pick(""); }}>{s}</button>)}</div> : null}
+          <a className="fp-link" href={config.path + "/teams"}>Who is working together</a>
         </div>
         <div className="fp-progress">
           <div className="fp-pbar" role="img" aria-label={inPairs + " in pairs, " + solo + " individual, " + open + " to place, " + out + " not yet submitted"}>

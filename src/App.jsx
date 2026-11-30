@@ -368,6 +368,11 @@ export default function App() {
   // The Worksheets page is gone (Andrew, 2026-11-05: "too messy"). Its
   // address goes to the sheet's control page when it names one, else to My
   // work, where every challenge has a Control button.
+  // Who is working together on the final project: /<class>/teams, the short
+  // address for the preferences sheet's ?all page (finalproject/teams.jsx).
+  // Andrew, 2026-11-30: "you have to give me an easy way to access this."
+  const teams = path.match(/^\/(comm\w+)\/teams\/?$/);
+  if (teams && ENGINE[teams[1]]) return <Redirect to={ENGINE[teams[1]].path + "/worksheets/final-prefs?all"} />;
   const wsAll = path.match(/^\/(comm\w+)\/worksheets\/?$/);
   if (wsAll && ENGINE[wsAll[1]]) {
     const cfg = ENGINE[wsAll[1]];

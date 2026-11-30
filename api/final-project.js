@@ -13,6 +13,12 @@
 // GET  /api/final-project?class=comm3&mine=1     student: { ok, released, mine }
 //   mine is { place: "pair" | "solo", partner, topics: [{ slot, topic, says }],
 //   partnerTopics: [{ slot, topic }] }, or null before the release.
+// GET  /api/final-project?class=comm3&teams=1    { ok, released, pairs, solo, topics }
+//   Who is working together, for the whole class: pairs [[email, email]],
+//   solo [email], topics { email: ["approved topic", ...] }. To the
+//   instructor always; to a student only after the release, and only a
+//   student on the class roster. Andrew, 2026-11-30: "give me a
+//   page that shows me who is working together", for him and for students.
 
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
@@ -20,6 +26,14 @@ import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 const BUCKET = "instructor";
 const KEY = "final-prefs";
 const SLOTS = ["a", "b", "c"];
+// The class rows the roster is read from, for the page every student opens.
+const STORAGE = { comm3: "comm3-f26-v1", comm118: "comm118-f26-v1", comm999: "comm999-v1" };
+async function onRoster(cls, email) {
+  if (!email || !STORAGE[cls]) return false;
+  const r = await fetch(SUPABASE_URL + `/rest/v1/app_data?id=eq.${encodeURIComponent(STORAGE[cls] + "-plan")}&select=data`, { headers: serviceHeaders() });
+  const rows = r.ok ? await r.json() : [];
+  return (rows?.[0]?.data?.students || []).some(s => s && String(s.email || "").trim().toLowerCase() === email);
+}
 const clsOf = (id) => String(id || "").toLowerCase().replace(/[^a-z0-9-]+/g, "");
 const objectFor = (cls) => `${cls}-final-prefs.json`;
 
@@ -40,6 +54,21 @@ async function topicsOf(cls, email) {
   for (const r of rows) slot[r.field + "\u0000" + (r.position || 0)] = r;
   const out = {};
   Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => { const k = r.field.split(":")[1]; out[k] = (out[k] || "") + r.value; });
+  return out;
+}
+
+// Every placed student's topic lines in two reads: { email: { a: "..." } }.
+async function topicsOfAll(cls) {
+  const s = await fetch(SUPABASE_URL + `/rest/v1/worksheet_sheets?select=id,viewer_id&worksheet_key=eq.${KEY}&group_key=eq.${cls}`, { headers: serviceHeaders() });
+  const sheets = s.ok ? await s.json() : [];
+  if (!sheets.length) return {};
+  const who = new Map(sheets.map(x => [x.id, String(x.viewer_id || "").toLowerCase()]));
+  const a = await fetch(SUPABASE_URL + `/rest/v1/worksheet_answers?select=sheet_id,field,value,position,created_at&sheet_id=in.(${sheets.map(x => x.id).join(",")})&field=like.topic:*&order=position,created_at&limit=20000`, { headers: serviceHeaders() });
+  const rows = a.ok ? await a.json() : [];
+  const slot = {};
+  for (const r of rows) slot[r.sheet_id + "\u0000" + r.field + "\u0000" + (r.position || 0)] = r;
+  const out = {};
+  Object.values(slot).sort((x, y) => (x.position || 0) - (y.position || 0)).forEach(r => { const e = who.get(r.sheet_id), k = r.field.split(":")[1]; const m = (out[e] = out[e] || {}); m[k] = (m[k] || "") + r.value; });
   return out;
 }
 
@@ -71,6 +100,27 @@ export default async function handler(req, res) {
       says: file.says?.[me] || {},
       partnerTopics: partner ? approved(partner).map(s => ({ slot: s, topic: String(theirText[s] || "").trim() })) : [],
     } });
+  }
+
+  // Who is working together, the whole class.
+  if (q.teams) {
+    if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+    const staff = await callerAllowed(req, { pin: q.pin });
+    const me = staff ? "" : String((await callerEmail(req)) || "").trim().toLowerCase();
+    const got = await readFile(cls);
+    if (got.error) return res.status(502).json({ ok: false, error: `The store said ${got.error}.` });
+    const file = got.file || {};
+    const pairs = (Array.isArray(file.pairs) ? file.pairs : []).filter(p => Array.isArray(p) && p.length === 2).map(p => p.map(x => String(x).toLowerCase()));
+    const inPair = new Set(pairs.flat());
+    const solo = (Array.isArray(file.solo) ? file.solo : []).map(x => String(x).toLowerCase()).filter(x => !inPair.has(x));
+    if (!staff) {
+      if (!(await onRoster(cls, me))) return res.status(401).json({ ok: false, error: "Sign in with your class email to see who is working together." });
+      if (file.released !== true) return res.status(200).json({ ok: true, released: false, pairs: [], solo: [], topics: {} });
+    }
+    const text = await topicsOfAll(cls);
+    const topics = {};
+    for (const id of [...inPair, ...solo]) { const list = SLOTS.filter(s => file.topics?.[id]?.[s]).map(s => String(text[id]?.[s] || "").trim()).filter(Boolean); if (list.length) topics[id] = list; }
+    return res.status(200).json({ ok: true, released: file.released === true, pairs, solo, topics });
   }
 
   const body = req.method === "POST" ? readBody(req) || {} : {};

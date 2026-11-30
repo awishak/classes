@@ -497,6 +497,7 @@ export function PrefsSheet({ store, viewer, classId, storageKey, readOnly: given
             <div className="chips">
               {[...(mine.topics || []), ...(mine.partnerTopics || [])].filter(t => t.topic).map((t, i) => <span key={i} className="mark ok">{t.topic}</span>)}
             </div>
+            <p className="fpp-all"><a href={prefsHref(classId) + "?all"}>Who is working together</a></p>
           </section>
         ) : null}
 
@@ -572,6 +573,8 @@ const EXTRA = `
 .fpp .fpp-face.on .fpp-pic{box-shadow:0 0 0 3px var(--accent)}
 .fpp .fpp-name{font-size:14px;font-weight:500;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .fpp .fpp-result{background:var(--accent-light)}
+.fpp .fpp-all{margin:14px 0 0;font-size:17px;font-weight:600}
+.fpp .fpp-all a{color:inherit}
 .fpp .fpp-past ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .fpp .fpp-past li{display:grid;grid-template-columns:190px 1fr;gap:12px;font-size:17px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
 .fpp .fpp-past li span{font-size:14px;font-weight:600;color:var(--secondary);padding-top:2px}
