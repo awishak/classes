@@ -111,7 +111,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", topic: doc.topic || null, part: doc.part || "" } : {}),
+  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {

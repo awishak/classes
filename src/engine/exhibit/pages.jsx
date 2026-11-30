@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
-import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug } from "./model.js";
+import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, PRE_ASKS } from "./model.js";
 import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
 import { Shell } from "../audiostory/control.jsx";
@@ -185,6 +185,7 @@ export function ExhibitReview({ config, roster = [] }) {
           {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
           {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
           {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
+          {PRE_ASKS.filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
           <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).map(p => p.name).filter(Boolean).join(", ") : ""}.</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
           {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
@@ -206,7 +207,7 @@ const RULES = [
   ]],
   ["Pre-production", [
     "The first step of the builder: the topic, the way of making, a headline, a summary, and for an exhibit each page named with what goes on the page.",
-    "Pre-production lists every topic approved for the team, a pair's six at most. The team picks one and can write a modification under the list. A student with no approved topic gets the write-in box alone. In COMM 3 the list is every topic off the team's sheets, each marked Approved or Not approved yet, with who the student is working with above the list and one more question under the list, seen only by the makers and Dr. Ishak.",
+    "Pre-production lists every topic approved for the team, a pair's six at most. The team picks one and can write a modification under the list. A student with no approved topic gets the write-in box alone. In COMM 3 the list is every topic off the team's sheets, each marked Approved or Not approved yet, with who the student is working with above the list and one more question under the list, seen only by the makers and Dr. Ishak. Under the summary COMM 3 answers seven questions from the visual story and audio story pre-productions, whichever way the project is made, and pre-production is Done only with all of them answered.",
     "Until Mark pre-production complete is pressed for a team on the review page, pre-production is the only step that team sees. Pressing the chip again closes the other steps.",
     "Due Thursday, December 3, at 11:59 PM. The review page says Done once a topic picked or written in, a headline, a summary and a plan on every page are there.",
     "Nothing locks on December 3. Pre-production is the skeleton the student keeps building on, in the same file.",

@@ -20,7 +20,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Reader, { useExhibitFonts } from "./reader.jsx";
-import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
+import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, PRE_ASKS, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
 import { ENGINE } from "../../config/registry.js";
 
@@ -553,6 +553,7 @@ function Builder({ classId, viewer, as }) {
           <div className="tiles">{WAYS.map(w => <button type="button" className="tile" key={w.id} aria-pressed={doc.way === w.id} onClick={() => { top({ way: w.id }); toast(w.name + " chosen"); }}>{w.name}<small>{w.id === "exhibit" ? "Built here, page by page" : w.id === "film" ? "One video, linked" : "A file you made"}</small></button>)}</div>
           <F label="Headline" value={doc.headline} onChange={v => top({ headline: v })} />
           <F label="Summary" area value={doc.summary} onChange={v => top({ summary: v })} hint={`${words(doc.summary)} of ${SUMMARY_WORDS} words`} over={words(doc.summary) > SUMMARY_WORDS} />
+          {ALL_TOPICS.includes(classId) && PRE_ASKS.map(([k, say]) => <F key={k} label={say} area value={doc["q_" + k]} onChange={v => top({ ["q_" + k]: v })} />)}
           <h3>Cover image</h3>
           <ImageFields classId={classId} as={as} url={doc.cover?.url} alt={doc.cover?.alt} credit={doc.cover?.credit} noCap set={p => top({ cover: { ...(doc.cover || {}), ...p } })} />
           {doc.way === "film" && <>

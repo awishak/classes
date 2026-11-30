@@ -28,6 +28,21 @@ export const PRACTICE = ["comm999"];
 // "approved or not approved". In these classes pre-production lists every
 // topic off the sheet with its mark, and asks his question (PART_SAY).
 export const ALL_TOPICS = ["comm3"];
+// Andrew, 2026-11-30: "if someone is doing a film or html there is nothing to
+// fill in. above the pages stuff, let's ask some questions that we asked on
+// previous pre-productions that are NOT technical". Each is his sentence, word
+// for word, off the visual story pre-production (learn, problem, cause, next)
+// or the audio story pre-production (start, new, who). Saved as doc["q_" + id],
+// one field each so two partners never overwrite each other.
+export const PRE_ASKS = [
+  ["learn", "In one well-worded sentence or question, what do you hope readers will learn after enjoying your story?"],
+  ["problem", "What problem does your story define?"],
+  ["cause", "What causes the problem?"],
+  ["next", "What should happen next?"],
+  ["start", "How are you planning to start your story? What will make it have an impactful opening?"],
+  ["new", "What's the new piece of information in here that no other story will have?"],
+  ["who", "Who are you interviewing, and when, and why?"],
+];
 export const PART_SAY = "How are you going to be a part of this? How is it going to be special to you? What are you bringing to this that makes it unique, that nobody else would do?";
 
 export const WAYS = [
@@ -240,6 +255,7 @@ export function outlineDone(doc) {
   const d = doc || {};
   if (!String(d.topic?.text || "").trim() && !String(d.topic?.change || "").trim()) return false;
   if (!String(d.headline || "").trim() || !String(d.summary || "").trim()) return false;
+  if (ALL_TOPICS.includes(d.cls) && !d.staff && (!String(d.part || "").trim() || PRE_ASKS.some(([k]) => !String(d["q_" + k] || "").trim()))) return false;
   if (d.way !== "exhibit") return true;
   const pages = d.pages || [];
   return pages.length > 0 && pages.every(p => String(p.name || "").trim() && String(p.plan || "").trim());
@@ -299,6 +315,7 @@ export function mergeDocs(server, incoming) {
 /** What a reader gets: the file without the makers' private parts. */
 export function publicDoc(doc) {
   const { who, preview, makers, gone, at, topic, part, ...rest } = doc || {};
+  for (const k of Object.keys(rest)) if (k.startsWith("q_")) delete rest[k];
   return rest;
 }
 
