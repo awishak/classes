@@ -600,7 +600,7 @@ const CSS = `
 .ata-hd{grid-column:1/-1;font-size:18px}
 .ata-wide{grid-column:1/-1}
 .ata-note{max-width:720px;font-size:16px;line-height:1.5;color:${T.primary};border-left:3px solid ${L.strong};padding-left:16px}
-.ata-note p{margin:0 0 12px}.ata-note a{color:var(--ca-accent-ink);font-weight:600}
+.ata-note p{margin:0 0 12px}.ata-note>div{margin:0 0 16px}.ata-note .ata-ul{margin-top:4px}.ata-note a{color:var(--ca-accent-ink);font-weight:600}
 .ata-noterow{margin:0 0 30px}.ata-noterow .ata-h3{display:flex;gap:10px;align-items:center;margin:0 0 10px}
 .ata-hd a{color:var(--ca-accent-ink);font-weight:600}
 .ata-h4{font-family:${TOKENS.FONT.label};font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:10px;align-items:center}
