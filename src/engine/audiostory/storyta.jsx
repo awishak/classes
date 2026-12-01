@@ -204,12 +204,18 @@ const workSay = (s) => {
   const r = s.reviews || 0;
   return [(PRE_SAY[s.pre] || "Your pre-production: " + s.pre) + ", and " + (r >= 5 ? "you reviewed " + r + " classmates' stories." : r > 0 ? "you reviewed " + r + " classmates' " + (r === 1 ? "story" : "stories") + ". I asked for 5." : "you didn't review any classmates' stories. I asked for 5.")];
 };
-// The comment a student will read: the explanation when the overall was
-// lowered, then the four parts, each with its letter.
+// The comment a student will read. Andrew, 2026-12-01: "i want it to start
+// with: things i liked (and keep each one pretty brief) and things I'll
+// encourage you to work on (and then list some in my language, all
+// encouraging)." Then the explanation when the overall was lowered, and the
+// four parts, each with its letter. `say.liked` and `say.work` come from
+// scripts/comm3-audio-story-opens-push.mjs.
 function Comment({ s, c, notice, say, link }) {
   const lines = { sound: (say && say.sound) || [], story: (say && say.story) || [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
+      {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ul className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
+      {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ul className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
       {notice ? <><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4">{x.h}</h4><p>{x.text}</p></div>)}</> : null}
       {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
       {notice ? <p><a className="pt-focus" href={link}>Meet with me</a></p> : null}

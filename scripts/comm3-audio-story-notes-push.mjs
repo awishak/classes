@@ -38,7 +38,7 @@ for (const s of ta.students) {
   const n = notes[s.id], email = String(s.email || "").trim().toLowerCase();
   if (!n) { none.push(s.name); continue; }
   if (!read.students[email]) { lost.push(s.name); continue; }
-  read.students[email].say = { sound: [n.np, n.ne].filter(Boolean), story: [n.sp, n.se].filter(Boolean) };
+  read.students[email].say = { ...(read.students[email].say || {}), sound: [n.np, n.ne].filter(Boolean), story: [n.sp, n.se].filter(Boolean) };
   put++;
 }
 console.log(`${put} students have lines.`);
