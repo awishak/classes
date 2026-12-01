@@ -16,7 +16,7 @@
 //   node scripts/comm3-audio-story-opens-push.mjs           prints
 //   node scripts/comm3-audio-story-opens-push.mjs --write   uploads
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 const ROOT = new URL("../", import.meta.url);
@@ -32,7 +32,12 @@ const put = async (name, body) => { const r = await fetch(at(name), { method: "P
 const READ = "comm3-audio-story-read.json";
 const read = await get(READ), ta = await get("comm3-audio-story-ta.json");
 if (!read || !read.students || !ta) { console.error("The read or the proposal is not in the bucket."); process.exit(1); }
-const lines = JSON.parse(readFileSync(homedir() + "/Projects/audio-story-grading/ta-mode/comments.json", "utf8"));
+// comments.melded.json is the same lists with his dictated pass of 2026-12-01
+// laid over them (ta-mode/meld.mjs): his own points lead the work list, and
+// `top` holds his positive words. "Anytime about like a positive note like
+// that, please put it up top."
+const TA_DIR = homedir() + "/Projects/audio-story-grading/ta-mode/";
+const lines = JSON.parse(readFileSync(TA_DIR + (existsSync(TA_DIR + "comments.melded.json") ? "comments.melded.json" : "comments.json"), "utf8"));
 
 let n = 0;
 const none = [], lost = [];
@@ -41,8 +46,8 @@ for (const s of ta.students) {
   const c = lines[s.id], email = String(s.email || "").trim().toLowerCase();
   if (!c || !(c.liked || []).length) { none.push(s.name); continue; }
   if (!read.students[email]) { lost.push(s.name); continue; }
-  const { open, next, ...kept } = read.students[email].say || {};
-  read.students[email].say = { ...kept, liked: c.liked, work: c.work || [] };
+  const { open, next, top, ...kept } = read.students[email].say || {};
+  read.students[email].say = { ...kept, ...(c.top ? { top: c.top } : {}), liked: c.liked, work: c.work || [] };
   n++;
 }
 console.log(`${n} students have the two lists.`);

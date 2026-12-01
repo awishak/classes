@@ -21,7 +21,10 @@ import * as TOKENS from "../tokens.js";
 import { schedulingLinkOf } from "../../instructors.js";
 
 const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
-const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
+const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0, INC: 0 };
+// Andrew, 2026-12-01, of a story far under the length: "For directions, don't
+// give her an F. Give her an INC, like incomplete." Directions alone can be INC.
+const lettersFor = (k) => (k === "dir" ? [...LS, "INC"] : LS);
 const PARTS = [["sound", "Sound"], ["story", "Storytelling"], ["dir", "Directions"], ["work", "Work"]];
 const LATE = [["none", "On time"], ["one", "One letter"], ["two", "Two letters"]];
 const STYLE_SAY = { strong: "Sounds like ChatGPT", some: "Partly sounds like ChatGPT", little: "Sounds like the student" };
@@ -65,6 +68,9 @@ const startLate = (s) => (s.late === "call" ? "one" : s.late);
 const lettersOf = (s, m = {}) => ({ sound: m.sound || s.letters.sound, story: m.story || s.letters.story, dir: m.dir || s.letters.dir, work: m.work || s.letters.work, late: m.late || startLate(s) });
 const finalOf = (s, m, w) => {
   if (!s.letters) return "";
+  // An overall he said out loud holds, whatever the four parts come to.
+  // Andrew, 2026-12-01, grading by voice: "give her a B minus overall".
+  if (m && m.overall) return m.overall;
   const c = lettersOf(s, m), b = near(PARTS.reduce((n, [k]) => n + w[k] * PT[c[k]], 0));
   // Andrew, 2026-11-30, of late with no pre-production: "yeah, they do
   // stack." The D+ ceiling comes first and the late lowering comes off it.
@@ -84,6 +90,10 @@ const finalOf = (s, m, w) => {
 // people they will work for. Each part ends on the letter after it, in the
 // order the overall is worked out, so the last letter is the overall.
 const NOTICE_OPEN = "Here's an explanation of your grade. Your work needs to be held to the standards of a university class, because the people you will work for after this will hold you to deadlines and directions too.";
+// Andrew, 2026-12-01: "don't say a story with one source cannot be above a B
+// plus. Say it's hard for me to give something with one source an A, because
+// we need more new information."
+const ONE_SOURCE = "It's hard for me to give a story with one source an A, because we need more new information.";
 const noticeOf = (s, m, w, due) => {
   if (!s.letters) return null;
   const c = lettersOf(s, m), final = finalOf(s, m, w);
@@ -94,9 +104,9 @@ const noticeOf = (s, m, w, due) => {
   const clean = over(moved ? c.dir : "A"), b = over(c.dir), steps = [];
   let cur = clean;
   const add = (h, say, tail, after) => { steps.push({ h, say, tail, from: cur, after }); cur = after; };
-  const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. Your story has " + (n ? "one source that counts. A story with one source cannot be above a B+." : "none. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
+  const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. Your story has " + (n ? "one source that counts. " + ONE_SOURCE : "none. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
   const late = (after) => add("Late", "Your story came in " + s.handed + ". It was due " + due + ". A late assignment is supposed to be capped at 50%, which is an F. I lowered your grade by this guideline instead: 30 minutes or less is no change, up to one day is one letter down, more than one day is two letters down.", "With the late lowering", after);
-  if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "Under three minutes", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
+  if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
   if (pre) {
     if (n < 2) sources(ceil(b, n ? "B+" : "B-"));
     add("No pre-production", "I am not supposed to grade this at all if you do not complete pre-production. I graded it, with the overall no higher than D+.", "Without pre-production", ceil(cur, "D+"));
@@ -110,7 +120,7 @@ const noticeOf = (s, m, w, due) => {
   let said = false;
   return steps.map(x => {
     let text = x.say;
-    if (x.after !== x.from) { text += (said ? " " : " Your story graded at " + x.from + ". ") + x.tail + " it is " + x.after + "."; said = true; }
+    if (x.tail && x.after !== x.from) { text += (said ? " " : " Your story graded at " + x.from + ". ") + x.tail + " it is " + x.after + "."; said = true; }
     return { h: x.h, text };
   });
 };
@@ -224,6 +234,7 @@ function Comment({ s, c, notice, say, link, brief = false }) {
   const lines = { sound: [], story: [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
+      {say && say.top ? <p>{say.top}</p> : null}
       {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ul className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
       {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ul className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
       {notice ? <div className="ata-flagged"><h4 className="ata-h4 ata-flagh">Flags</h4><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4 ata-flagp">{x.h}</h4><p>{x.text}</p></div>)}</div> : null}
@@ -271,10 +282,16 @@ export function TaCard({ ta, s, say = null }) {
           {PARTS.map(([k, t]) => (
             <label key={k} className="ata-part">{t}
               <select className={"ata-l ata-pick pt-focus ata-" + tone(c[k]) + (c[k] !== s.letters[k] ? " moved" : "")} value={c[k]} onChange={e => ta.move(s, k, e.target.value)}>
-                {LS.map(l => <option key={l} value={l}>{l}</option>)}
+                {lettersFor(k).map(l => <option key={l} value={l}>{l}</option>)}
               </select>
             </label>
           ))}
+          <label className="ata-part">Overall
+            <select className={"ata-late pt-focus" + ((ta.moves[s.id] || {}).overall ? " moved" : "")} value={(ta.moves[s.id] || {}).overall || ""} onChange={e => ta.move(s, "overall", e.target.value)}>
+              <option value="">From the parts</option>
+              {LS.map(l => <option key={l} value={l}>{l}</option>)}
+            </select>
+          </label>
           {s.hoursLate > 0.5 ? (
             <label className="ata-part">Late
               <select className="ata-late pt-focus" value={c.late} onChange={e => ta.move(s, "late", e.target.value)}>

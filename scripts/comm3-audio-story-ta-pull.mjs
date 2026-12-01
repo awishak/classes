@@ -34,13 +34,14 @@ writeFileSync(DIR + "moves.json", JSON.stringify(movesFile, null, 1));
 
 // The same sums as src/engine/audiostory/storyta.jsx.
 const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
-const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
+const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0, INC: 0 };
 const PARTS = ["sound", "story", "dir", "work"];
 const W = file.weights || { sound: 0.15, story: 0.25, dir: 0.2, work: 0.4 };
 const down = (l, n) => LS[Math.min(LS.length - 1, LS.indexOf(l) + n)];
 const near = (x) => LS.reduce((b, l) => (Math.abs(PT[l] - x) < Math.abs(PT[b] - x) ? l : b), "A");
 const lettersOf = (s, m = {}) => ({ sound: m.sound || s.letters.sound, story: m.story || s.letters.story, dir: m.dir || s.letters.dir, work: m.work || s.letters.work, late: m.late || (s.late === "call" ? "one" : s.late) });
 const finalOf = (s, m) => {
+  if (m && m.overall) return { before: m.overall, final: m.overall };
   const c = lettersOf(s, m), b = near(PARTS.reduce((n, k) => n + W[k] * PT[c[k]], 0));
   const ceil = (x) => (s.cap && LS.indexOf(x) < LS.indexOf(s.cap) ? s.cap : x);
   const pre = s.pre === "Not submitted", n = c.late === "one" ? 3 : c.late === "two" ? 6 : 0;

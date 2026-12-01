@@ -88,7 +88,7 @@ export default async function handler(req, res) {
   const object = objectFor(q.class || "comm118", q.sheet);
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${object}`, { headers: serviceHeaders() });
   if (moves) {
-    // One file, { moves: { [roster id]: { sound, story, dir, work, late, at } } }. One editor, so read, set, write.
+    // One file, { moves: { [roster id]: { sound, story, dir, work, overall, late, at } } }. One editor, so read, set, write.
     if (!r.ok && r.status !== 404 && r.status !== 400) return res.status(502).json({ ok: false, error: `The store said ${r.status}.` });
     const file = (r.ok ? await r.json().catch(() => null) : null) || { moves: {} };
     if (req.method === "GET") return res.status(200).json({ ok: true, moves: file.moves || {} });
@@ -97,6 +97,9 @@ export default async function handler(req, res) {
     const LETTERS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
     const move = { at: new Date().toISOString() };
     for (const k of ["sound", "story", "dir", "work"]) if (LETTERS.includes(body.move[k])) move[k] = body.move[k];
+    // Directions alone can be INC, and an overall he sets holds over the parts.
+    if (body.move.dir === "INC") move.dir = "INC";
+    if (LETTERS.includes(body.move.overall)) move.overall = body.move.overall;
     if (["none", "one", "two"].includes(body.move.late)) move.late = body.move.late;
     file.moves = { ...(file.moves || {}), [id]: move };
     const w = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${object}`, { method: "POST", headers: { ...serviceHeaders(), "Content-Type": "application/json", "x-upsert": "true" }, body: JSON.stringify(file) });
