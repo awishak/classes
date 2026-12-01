@@ -210,17 +210,26 @@ const workSay = (s) => {
 // encouraging)." Then the explanation when the overall was lowered, and the
 // four parts, each with its letter. `say.liked` and `say.work` come from
 // scripts/comm3-audio-story-opens-push.mjs.
-function Comment({ s, c, notice, say, link }) {
+function Comment({ s, c, notice, say, link, brief = false }) {
   const lines = { sound: (say && say.sound) || [], story: (say && say.story) || [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
       {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ul className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
       {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ul className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
       {notice ? <><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4">{x.h}</h4><p>{x.text}</p></div>)}</> : null}
-      {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
+      {brief ? null : PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
       {notice ? <p><a className="pt-focus" href={link}>Meet with me</a></p> : null}
     </div>
   );
+}
+
+// The comment on a student's row of the review list, so every comment can be
+// read down one page. Andrew, 2026-12-01, of the list: "yeah i want to see
+// all comments, i don't see that here." The two lists and the explanation;
+// the four letters are already on the row, and the card has the whole comment.
+export function TaComment({ ta, s, say = null }) {
+  if (!s || !s.letters || !say || !(say.liked || []).length) return null;
+  return <Comment s={s} c={ta.letters(s)} notice={ta.notice(s)} say={say} link={ta.link} brief />;
 }
 
 // One student's grade on their card of the review. Andrew, 2026-12-01: "what
@@ -600,6 +609,7 @@ const CSS = `
 .ata-hd{grid-column:1/-1;font-size:18px}
 .ata-wide{grid-column:1/-1}
 .ata-note{max-width:720px;font-size:16px;line-height:1.5;color:${T.primary};border-left:3px solid ${L.strong};padding-left:16px}
+.ata-rowmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}.ata-rowmain .ata-note{margin:0 0 4px}
 .ata-note p{margin:0 0 12px}.ata-note>div{margin:0 0 16px}.ata-note .ata-ul{margin-top:4px}.ata-note a{color:var(--ca-accent-ink);font-weight:600}
 .ata-noterow{margin:0 0 30px}.ata-noterow .ata-h3{display:flex;gap:10px;align-items:center;margin:0 0 10px}
 .ata-hd a{color:var(--ca-accent-ink);font-weight:600}

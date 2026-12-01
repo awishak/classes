@@ -25,7 +25,7 @@ import { Face, Gm, Sec, Chip } from "../portal/bits.jsx";
 import { audioStoryOf, problemsOf, sourceListOf, clock, MAX_STORY_SECONDS, MAX_LISTEN_WORDS } from "./storymodel.js";
 import { AUDIO_STORY_KEY, AUDIO_STORY_COPY_ROW, STEPS } from "./story.jsx";
 import { AUDIO_RESEARCH_KEY } from "./research.jsx";
-import { useTa, TaBar, TaParts, TaCard, TaNeeds, TaWatch, TaFlags, TaSound, TaRules, Grade, TA_LETTERS, TA_CSS } from "./storyta.jsx";
+import { useTa, TaBar, TaParts, TaCard, TaComment, TaNeeds, TaWatch, TaFlags, TaSound, TaRules, Grade, TA_LETTERS, TA_CSS } from "./storyta.jsx";
 import { WINDOW, NEED_ASSIGNED, NEED_TOTAL, MIN_CHARS, HEARD_FULL, HEARD_LITTLE } from "./reviewmodel.js";
 import * as TOKENS from "../tokens.js";
 
@@ -237,13 +237,16 @@ function StoryList({ config, data, people, byEmail, read, onPick, ta = null }) {
     return (
       <div key={r.id} className={"pt-row link " + tint}>
         <Face config={config} data={data} name={r.name} size={40} />
+        <div className="ata-rowmain">
         <button type="button" className="pt-main pt-focus" onClick={() => onPick(r.id)}>
           <span className="pt-title">{r.name}</span>
           <span className={"pt-when " + tint}><span>{r.status}{r.sheet?.submitted_at ? " " + when(r.sheet.submitted_at) : ""}</span>{flags.map(f => <span key={f} className="pt-gpill late">{f}</span>)}</span>
           {r.headline ? <span className="pt-meta">{r.headline}{r.seconds ? " · " + clock(r.seconds) : ""}</span> : null}
           {r.mark ? <TaParts ta={ta} s={r.mark} /> : null}
-          {r.mine?.read ? <span className="pt-text">{r.mine.read}</span> : null}
+          {r.mine?.read && !(r.mine?.say?.liked || []).length ? <span className="pt-text">{r.mine.read}</span> : null}
         </button>
+        {r.mark ? <TaComment ta={ta} s={r.mark} say={r.mine?.say || null} /> : null}
+        </div>
         <div className="pt-side">{r.mark && r.mark.letters ? <Grade l={r.overall} size="big" /> : r.overall ? <Gm>{r.overall}</Gm> : null}<span className="pt-chev" aria-hidden="true">›</span></div>
       </div>
     );
