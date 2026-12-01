@@ -190,18 +190,50 @@ export function TaParts({ ta, s }) {
   );
 }
 
-// One student's grade on their card of the review: the overall, the four
-// letters and the late lowering (each his to change), the explanation the
-// student will read, the reasons for each letter, and what is around the story.
-export function TaCard({ ta, s }) {
+// Directions and Work as the student reads them, said from what the proposal
+// holds. Sound and Storytelling are written for each student and come in as
+// `say` (scripts/comm3-audio-story-notes-push.mjs).
+const dirSay = (s) => {
+  const n = s.sources ? s.sources.count : 2, short = s.secs < 180, out = [];
+  if (short) out.push("The directions asked for at least three minutes, and your story runs " + mmss(s.secs) + ".");
+  if (n < 2) out.push("The directions asked for sources that count: academic work, news reporting, a record, or a person. Your story has " + (n ? "one." : "none."));
+  return out.length ? out : ["Everything I asked for is here."];
+};
+const PRE_SAY = { Complete: "Your pre-production was in on time", "Late but complete": "Your pre-production came in late", "Not quite": "Your pre-production was missing a piece", Incomplete: "Your pre-production was incomplete", "Not submitted": "You didn't turn in pre-production" };
+const workSay = (s) => {
+  const r = s.reviews || 0;
+  return [(PRE_SAY[s.pre] || "Your pre-production: " + s.pre) + ", and " + (r >= 5 ? "you reviewed " + r + " classmates' stories." : r > 0 ? "you reviewed " + r + " classmates' " + (r === 1 ? "story" : "stories") + ". I asked for 5." : "you didn't review any classmates' stories. I asked for 5.")];
+};
+// The comment a student will read: the explanation when the overall was
+// lowered, then the four parts, each with its letter.
+function Comment({ s, c, notice, say, link }) {
+  const lines = { sound: (say && say.sound) || [], story: (say && say.story) || [], dir: dirSay(s), work: workSay(s) };
+  return (
+    <div className="ata-note">
+      {notice ? <><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4">{x.h}</h4><p>{x.text}</p></div>)}</> : null}
+      {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
+      {notice ? <p><a className="pt-focus" href={link}>Meet with me</a></p> : null}
+    </div>
+  );
+}
+
+// One student's grade on their card of the review. Andrew, 2026-12-01: "what
+// is the overall grade, and what are the flags for me to pay attention to,
+// and then show me what their comment will look like." So those three come
+// first, in that order, with the four letters and the late lowering beside
+// the overall (each his to change). The reasons for each letter and what is
+// around the story sit folded under them.
+export function TaCard({ ta, s, say = null }) {
   if (!s) return null;
-  const all = [...(s.need || []), ...(s.flags || [])];
-  const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul></div> : null;
+  // The proposal's late flag was written before he settled two letters past
+  // one day; the line about waiting on his ruling is dropped here.
+  const all = [...(s.need || []), ...(s.flags || [])].map(x => x.replace(" Shown at one letter down until you rule.", ""));
+  const flags = <div><h4 className="ata-h4">Flags</h4>{all.length ? <ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul> : <p className="ata-hd">None.</p>}</div>;
   if (s.none || !s.letters) {
     return (
       <div className="ata-card">
         <div className="ata-top"><Grade l="" size="huge" /><p className="ata-hd">No audio story. Pre-production: {s.pre}. Reviews of classmates: {s.reviews}. Visual story: {s.visual.grade}, {s.visual.handed}.</p></div>
-        {flags ? <div className="ata-detail ata-in">{flags}</div> : null}
+        {flags}
       </div>
     );
   }
@@ -228,7 +260,10 @@ export function TaCard({ ta, s }) {
           <span className="ata-said" role="status">{ta.said}</span>
         </div>
       </div>
-      {notice ? <div className="ata-wide"><h4 className="ata-h4">Grade explanation</h4><Notice parts={notice} link={ta.link} /></div> : null}
+      {flags}
+      <div><h4 className="ata-h4">Comment</h4><Comment s={s} c={c} notice={notice} say={say} link={ta.link} /></div>
+      <details className="aic-fold">
+      <summary className="pt-focus">Behind the grade</summary>
       <div className="ata-detail ata-in">
         {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4"><Chip l={c[k]} />{t}</h4>{s.why[k].map(x => <p key={x}>{x}</p>)}</div>)}
         <div>
@@ -248,8 +283,8 @@ export function TaCard({ ta, s }) {
             </>
           ) : <p>No ratings.</p>}
         </div>
-        {flags}
       </div>
+      </details>
     </div>
   );
 }

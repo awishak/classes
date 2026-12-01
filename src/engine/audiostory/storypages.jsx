@@ -331,7 +331,7 @@ function Row({ config, data = null, student, email, link, sheet, urls, due, past
           {mine?.timeline?.parts?.length ? <Timeline line={mine.timeline} onSeek={clip ? seek : undefined} /> : null}
         </div>
       ) : started ? <p className="pt-quiet">No file yet.</p> : null}
-      {mark ? <div className="apr-own"><TaCard ta={ta} s={mark} /></div> : null}
+      {mark ? <div className="apr-own"><TaCard ta={ta} s={mark} say={mine?.say || null} /></div> : null}
       {mark && mine?.storyWhy ? (
         <div className="apr-own">
           <h3 className="apr-pl">The story alone, from the transcript <Gm>{mine.storyLetter}</Gm></h3>
