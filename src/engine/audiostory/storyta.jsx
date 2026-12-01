@@ -215,7 +215,13 @@ const workSay = (s) => {
 // It stays under the two lists, since he also asked that a comment start
 // with what he liked.
 function Comment({ s, c, notice, say, link, brief = false }) {
-  const lines = { sound: (say && say.sound) || [], story: (say && say.story) || [], dir: dirSay(s), work: workSay(s) };
+  // Sound and Storytelling show their letters alone. The paragraphs that sat
+  // here (say.sound, say.story) were Claude's own read of each story written
+  // in his voice. Andrew, 2026-12-01, of one of them: "how did you come up
+  // with this", after "the things i liked should be less of your
+  // interpretation and more of what my rules are." They are still in the
+  // read file and are no longer shown.
+  const lines = { sound: [], story: [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
       {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ul className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
