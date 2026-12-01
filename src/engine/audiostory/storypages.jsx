@@ -25,6 +25,7 @@ import { Face, Gm, Sec, Chip } from "../portal/bits.jsx";
 import { audioStoryOf, problemsOf, sourceListOf, clock, MAX_STORY_SECONDS, MAX_LISTEN_WORDS } from "./storymodel.js";
 import { AUDIO_STORY_KEY, AUDIO_STORY_COPY_ROW, STEPS } from "./story.jsx";
 import { AUDIO_RESEARCH_KEY } from "./research.jsx";
+import { useTa, TaBar, TaParts, TaCard, TaNeeds, TaWatch, TaFlags, TaSound, TaRules, Grade, TA_LETTERS, TA_CSS } from "./storyta.jsx";
 import { WINDOW, NEED_ASSIGNED, NEED_TOTAL, MIN_CHARS, HEARD_FULL, HEARD_LITTLE } from "./reviewmodel.js";
 import * as TOKENS from "../tokens.js";
 
@@ -77,6 +78,11 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
   // and you tell me what your read is. make me a page to read all this. and
   // let me know if a student was late or did not submit the pre-production."
   const read = useInstructorRead(config, "audio-story");
+  // TA mode's proposal, on this page. Andrew, 2026-11-30: "on this page, give
+  // me the quick visual reads that we have on the TA page. no need to have it
+  // on two separate pages. i want you to keep the structure of the cards per
+  // person, make the grades bigger, incorporate the TA stuff."
+  const taAll = useTa(config);
   const [data] = useClassState(config.storageKey);
 
   useEffect(() => {
@@ -116,11 +122,21 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
   };
   const menu = [...people].sort((x, y) => x.name.localeCompare(y.name)).map(p => ({ id: idOf(p), name: p.name, status: standing(byEmail.get(lower(p.email))), student: p }));
   const chosen = menu.find(m => m.id === who) || null;
+  // The proposal for the section on screen, and a name in one of its tables
+  // opens that student's card, in their own section.
+  const inSection = new Set(people.map(p => lower(p.email)));
+  const ta = taAll.file ? { ...taAll, students: taAll.students.filter(s => inSection.has(lower(s.email))) } : null;
+  const open = (id) => {
+    const them = roster.find(s => idOf(s) === id);
+    if (them && sections.includes(sectionOf(them)) && sectionOf(them) !== section) setSection(sectionOf(them));
+    pick(id);
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
+  };
 
   const working = people.filter(p => { const s = byEmail.get(lower(p.email)); return s && !s.submitted_at && Object.keys(s.answers || {}).length > 0; }).length;
   return (
     <Shell config={config}>
-      <style>{REVIEW_CSS}</style>
+      <style>{REVIEW_CSS + TA_CSS}</style>
       {/* Andrew, 2026-11-16, of this page: "why are there so many buttons?
           this is not clear at all," and then, of a first redo in styles of
           its own: "I'm using the skylight style for the entire class website
@@ -165,7 +181,7 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
             <StudentPicker people={menu} value={chosen.id} onPick={pick} />
           </div>
           <div className="pt-stack aic-cards">
-            <Row key={chosen.student.email} config={config} data={data} student={chosen.student} email={lower(chosen.student.email)} link={idOf(chosen.student)} sheet={byEmail.get(lower(chosen.student.email))} urls={urls} due={due} past={past} onUnlock={setUnlock} mine={read?.students?.[lower(chosen.student.email)] || null} readAt={read?.at} links={read?.links} />
+            <Row key={chosen.student.email} config={config} data={data} student={chosen.student} email={lower(chosen.student.email)} link={idOf(chosen.student)} sheet={byEmail.get(lower(chosen.student.email))} urls={urls} due={due} past={past} onUnlock={setUnlock} mine={read?.students?.[lower(chosen.student.email)] || null} readAt={read?.at} links={read?.links} ta={ta} />
           </div>
         </>
       ) : (
@@ -173,7 +189,16 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
           <div className="apr-in" aria-label="Running summary">
             <Bars rows={[["Submitted", submittedCount, "meets"], ["Working", working, "partly"], ["Not started", people.length - submittedCount - working, "none"]]} of={people.length} />
           </div>
-          <StoryList config={config} data={data} people={menu} byEmail={byEmail} read={read} onPick={pick} />
+          <StoryList config={config} data={data} people={menu} byEmail={byEmail} read={read} onPick={pick} ta={ta} />
+          {ta ? (
+            <>
+              <TaNeeds ta={ta} onPick={open} />
+              <TaWatch ta={ta} onPick={open} />
+              <TaFlags students={ta.students} onPick={open} />
+              <TaSound students={ta.students} onPick={open} />
+              <TaRules ta={ta} />
+            </>
+          ) : null}
         </>
       )}
       {!chosen && others.length ? <Sec name="Not on the roster" sub={others.length} /> : null}
@@ -187,17 +212,20 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
 // With Claude's read in the bucket the rows run strongest first and carry
 // the letter, the read in a sentence or two, and what he asked to be told:
 // late, or no pre-production. Without a read they run by name.
-const LETTERS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F"];
+// With the proposal on the page, the pre-production pill says the grade the
+// pre-production has now, in place of the read's older line about it.
+const flagsWith = (flags, mark) => (mark ? [...flags.filter(f => !/pre-production/i.test(f)), ...(mark.pre && mark.pre !== "Complete" ? ["Pre-production: " + mark.pre] : [])] : flags);
 const TINT = { Submitted: "done", "Submitted late": "late", Working: "due", "Not started": "off" };
-function StoryList({ config, data, people, byEmail, read, onPick }) {
+function StoryList({ config, data, people, byEmail, read, onPick, ta = null }) {
   const reads = read?.students || {};
   const rows = people.map(p => {
     const email = lower(p.student.email);
     const sheet = byEmail.get(email);
     const story = audioStoryOf(sheet?.answers || {});
-    return { ...p, sheet, mine: reads[email] || null, flags: (reads[email]?.flags || read?.absent?.[email] || []), headline: story.headline.trim(), seconds: story.audio ? story.audio.seconds : null };
+    const mark = ta ? ta.byEmail.get(email) || null : null;
+    return { ...p, sheet, mark, overall: mark && mark.letters ? ta.fin(mark) : reads[email]?.letter || "", mine: reads[email] || null, flags: (reads[email]?.flags || read?.absent?.[email] || []), headline: story.headline.trim(), seconds: story.audio ? story.audio.seconds : null };
   });
-  const rank = (r) => { const i = LETTERS.indexOf(r.mine?.letter || ""); return i < 0 ? LETTERS.length : i; };
+  const rank = (r) => { const i = TA_LETTERS.indexOf(r.overall); return i < 0 ? TA_LETTERS.length : i; };
   const withRead = rows.filter(r => r.mine).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
   const without = rows.filter(r => !r.mine);
   // Each student, or every timeline on one scale, the pre-production review's two views.
@@ -205,7 +233,7 @@ function StoryList({ config, data, people, byEmail, read, onPick }) {
   const lines = withRead.map(r => ({ student: r.student, line: r.mine.timeline })).filter(r => r.line?.parts?.length).sort((x, y) => x.student.name.localeCompare(y.student.name));
   const row = (r) => {
     const tint = TINT[r.status] || "off";
-    const flags = r.flags.filter(f => !/^Story (submitted late|not submitted)/.test(f));
+    const flags = flagsWith(r.flags.filter(f => !/^Story (submitted late|not submitted)/.test(f)), r.mark);
     return (
       <div key={r.id} className={"pt-row link " + tint}>
         <Face config={config} data={data} name={r.name} size={40} />
@@ -213,9 +241,10 @@ function StoryList({ config, data, people, byEmail, read, onPick }) {
           <span className="pt-title">{r.name}</span>
           <span className={"pt-when " + tint}><span>{r.status}{r.sheet?.submitted_at ? " " + when(r.sheet.submitted_at) : ""}</span>{flags.map(f => <span key={f} className="pt-gpill late">{f}</span>)}</span>
           {r.headline ? <span className="pt-meta">{r.headline}{r.seconds ? " · " + clock(r.seconds) : ""}</span> : null}
+          {r.mark ? <TaParts ta={ta} s={r.mark} /> : null}
           {r.mine?.read ? <span className="pt-text">{r.mine.read}</span> : null}
         </button>
-        <div className="pt-side">{r.mine?.letter ? <Gm>{r.mine.letter}</Gm> : null}<span className="pt-chev" aria-hidden="true">›</span></div>
+        <div className="pt-side">{r.mark && r.mark.letters ? <Grade l={r.overall} size="big" /> : r.overall ? <Gm>{r.overall}</Gm> : null}<span className="pt-chev" aria-hidden="true">›</span></div>
       </div>
     );
   };
@@ -224,7 +253,8 @@ function StoryList({ config, data, people, byEmail, read, onPick }) {
       {withRead.length ? (
         <div className="pt-day">
           <Sec name="Claude's read" sub={withRead.length + " read, strongest first"} />
-          <p className="pt-quiet">Read from the transcripts. The letter is where Claude would put the story; the grade is yours.</p>
+          {ta ? <TaBar ta={ta} /> : null}
+          <p className="pt-quiet">{ta ? "The big letter is the overall by the rules: the four parts, then sources, pre-production and late. Storytelling is read from the transcripts. The grade is yours, and every letter can be changed on a student's card." : "Read from the transcripts. The letter is where Claude would put the story; the grade is yours."}</p>
           <ReadSummary reads={withRead.map(r => r.mine)} notes={read.notes} what="stories" />
           {lines.length ? (
             <div className="pt-chips" role="tablist" aria-label="View">
@@ -248,7 +278,8 @@ function StoryList({ config, data, people, byEmail, read, onPick }) {
 // One student's card, the pre-production review's: who and where they stand,
 // the story to play with its timeline, Claude's letter and flags, the read,
 // and the unlock folded under one line.
-function Row({ config, data = null, student, email, link, sheet, urls, due, past, onUnlock, mine = null, readAt = null, links = null }) {
+function Row({ config, data = null, student, email, link, sheet, urls, due, past, onUnlock, mine = null, readAt = null, links = null, ta = null }) {
+  const mark = ta ? ta.byEmail.get(email) || null : null;
   const [busy, setBusy] = useState("");
   const player = useRef(null);
   const seek = useCallback((t) => { const el = player.current; if (!el) return; try { el.currentTime = t; el.play(); } catch { /* the player says so itself */ } }, []);
@@ -266,7 +297,7 @@ function Row({ config, data = null, student, email, link, sheet, urls, due, past
   };
   const cover = story.cover && urls[story.cover.path];
   const clip = story.audio && urls[story.audio.path];
-  const flags = (mine?.flags || []).filter(f => !/^Story (submitted late|not submitted)/.test(f));
+  const flags = flagsWith((mine?.flags || []).filter(f => !/^Story (submitted late|not submitted)/.test(f)), mark);
   // The story keeps its sources as a list with the student's own title and
   // outlet; the read panel wants lines and a map of names.
   const cited = sourceListOf(sheet?.answers?.sources, links || {});
@@ -300,7 +331,13 @@ function Row({ config, data = null, student, email, link, sheet, urls, due, past
           {mine?.timeline?.parts?.length ? <Timeline line={mine.timeline} onSeek={clip ? seek : undefined} /> : null}
         </div>
       ) : started ? <p className="pt-quiet">No file yet.</p> : null}
-      {mine?.letter || mine?.why ? (
+      {mark ? <div className="apr-own"><TaCard ta={ta} s={mark} /></div> : null}
+      {mark && mine?.storyWhy ? (
+        <div className="apr-own">
+          <h3 className="apr-pl">The story alone, from the transcript <Gm>{mine.storyLetter}</Gm></h3>
+          <p className="apr-say">{mine.storyWhy}</p>
+        </div>
+      ) : !mark && (mine?.letter || mine?.why) ? (
         <div className="apr-own">
           <h3 className="apr-pl">Where Claude would put the story{mine.letter ? <> <Gm>{mine.letter}</Gm></> : null}</h3>
           {mine.why ? <p className="apr-say">{mine.why}</p> : null}

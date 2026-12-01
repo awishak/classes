@@ -123,6 +123,212 @@ const Notice = ({ parts, link }) => (
 );
 
 const Chip = ({ l }) => <span className={"ata-l ata-" + tone(l)}>{l || "NS"}</span>;
+// The same letter, larger: "big" on a row of the review, "huge" on a card.
+// Andrew, 2026-11-30, of the review page: "make the grades bigger."
+export const Grade = ({ l, size = "" }) => <span className={"ata-l ata-" + tone(l) + (size ? " ata-" + size : "")}>{l || "NS"}</span>;
+const NameBtn = ({ s, onPick }) => <button type="button" className="ata-name pt-focus" onClick={() => onPick(s.id)}>{s.name}</button>;
+
+// The proposal, the letters he changed and the way to change one, for any
+// page that shows them. Andrew, 2026-11-30, of the review page and this one:
+// "no need to have it on two separate pages ... keep the structure of the
+// cards per person, make the grades bigger, incorporate the TA stuff." So the
+// review reads the same file through this and draws the pieces below.
+export function useTa(config) {
+  const file = useInstructorRead(config, "audio-story-ta");
+  const [moves, setMoves] = useState({});
+  const [said, setSaid] = useState("");
+  const students = useMemo(() => (file && Array.isArray(file.students) ? file.students : []), [file]);
+  const byEmail = useMemo(() => new Map(students.map(s => [String(s.email || "").trim().toLowerCase(), s])), [students]);
+  const ask = async (method, body) => {
+    const pin = savedPin();
+    const r = await fetch("/api/sitdown-sheet?sheet=audio-story-moves&class=" + encodeURIComponent(config.id) + (pin ? "&pin=" + encodeURIComponent(pin) : ""), { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
+    const out = await r.json().catch(() => null);
+    if (!r.ok || !out || !out.ok) throw new Error((out && out.error) || "The server said " + r.status + ".");
+    return out;
+  };
+  useEffect(() => {
+    let alive = true;
+    ask("GET").then(out => { if (alive) setMoves(out.moves || {}); }).catch(() => {});
+    return () => { alive = false; };
+  }, [config.id]);
+  const move = async (s, key, value) => {
+    const next = { ...(moves[s.id] || {}), [key]: value };
+    setMoves(m => ({ ...m, [s.id]: next }));
+    setSaid("Saving " + s.name + ".");
+    try { await ask("POST", { id: s.id, move: next }); setSaid("Saved " + s.name + "."); }
+    catch (e) { setSaid("Not saved. " + e.message); }
+  };
+  const weights = (file && file.weights) || WEIGHTS;
+  return {
+    file, students, byEmail, moves, said, move, weights, link: schedulingLinkOf(config),
+    fin: (s) => finalOf(s, moves[s.id], weights),
+    letters: (s) => lettersOf(s, moves[s.id]),
+    notice: (s) => noticeOf(s, moves[s.id], weights, file && file.due),
+  };
+}
+
+// Every overall letter as one bar, a block as wide as its count.
+export function TaBar({ ta, students = ta.students }) {
+  const counts = {};
+  students.forEach(s => { const f = s.letters ? ta.fin(s) : "NS"; counts[f] = (counts[f] || 0) + 1; });
+  return (
+    <div className="ata-seg" role="img" aria-label="Overall grades by the rules">
+      {[...LS, "NS"].filter(l => counts[l]).map(l => <div key={l} className={"ata-" + tone(l === "NS" ? "" : l)} style={{ flex: counts[l] + " 1 0" }}>{l} {counts[l]}</div>)}
+    </div>
+  );
+}
+
+// The four part letters in a line, for a row of the review.
+export function TaParts({ ta, s }) {
+  if (!s || !s.letters) return null;
+  const c = ta.letters(s);
+  return (
+    <span className="ata-parts">
+      {PARTS.map(([k, t]) => <span key={k} className="ata-part">{t} <Chip l={c[k]} /></span>)}
+      {s.hoursLate > 0.5 && c.late !== "none" ? <span className="pt-gpill late">{c.late === "one" ? "Late, one letter down" : "Late, two letters down"}</span> : null}
+    </span>
+  );
+}
+
+// One student's grade on their card of the review: the overall, the four
+// letters and the late lowering (each his to change), the explanation the
+// student will read, the reasons for each letter, and what is around the story.
+export function TaCard({ ta, s }) {
+  if (!s) return null;
+  const all = [...(s.need || []), ...(s.flags || [])];
+  const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul></div> : null;
+  if (s.none || !s.letters) {
+    return (
+      <div className="ata-card">
+        <div className="ata-top"><Grade l="" size="huge" /><p className="ata-hd">No audio story. Pre-production: {s.pre}. Reviews of classmates: {s.reviews}. Visual story: {s.visual.grade}, {s.visual.handed}.</p></div>
+        {flags ? <div className="ata-detail ata-in">{flags}</div> : null}
+      </div>
+    );
+  }
+  const c = ta.letters(s), notice = ta.notice(s);
+  return (
+    <div className="ata-card">
+      <div className="ata-top">
+        <Grade l={ta.fin(s)} size="huge" />
+        <div className="ata-parts">
+          {PARTS.map(([k, t]) => (
+            <label key={k} className="ata-part">{t}
+              <select className={"ata-l ata-pick pt-focus ata-" + tone(c[k]) + (c[k] !== s.letters[k] ? " moved" : "")} value={c[k]} onChange={e => ta.move(s, k, e.target.value)}>
+                {LS.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </label>
+          ))}
+          {s.hoursLate > 0.5 ? (
+            <label className="ata-part">Late
+              <select className="ata-late pt-focus" value={c.late} onChange={e => ta.move(s, "late", e.target.value)}>
+                {LATE.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
+            </label>
+          ) : null}
+          <span className="ata-said" role="status">{ta.said}</span>
+        </div>
+      </div>
+      {notice ? <div className="ata-wide"><h4 className="ata-h4">Grade explanation</h4><Notice parts={notice} link={ta.link} /></div> : null}
+      <div className="ata-detail ata-in">
+        {PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4"><Chip l={c[k]} />{t}</h4>{s.why[k].map(x => <p key={x}>{x}</p>)}</div>)}
+        <div>
+          <h4 className="ata-h4">Around the story</h4>
+          <p>Handed in {s.handed}{s.replaced ? ", file replaced " + s.replaced : ""}.</p>
+          <p>Pre-production: {s.pre}.</p>
+          <p>Reviews of classmates: {s.reviews}{s.heard.length ? ". Share of each story played: " + s.heard.map(x => (x == null ? "no record" : x + "%")).join(", ") : ""}.</p>
+          <p>Visual story: {s.visual.grade}, {s.visual.handed}.</p>
+          {s.read && s.read.style && STYLE_SAY[s.read.style.level] ? <p>Writing: {STYLE_SAY[s.read.style.level]}.</p> : null}
+        </div>
+        <div>
+          <h4 className="ata-h4">Classmates on sound</h4>
+          {s.peerN ? (
+            <>
+              <div className="ata-seg ata-mini">{SOUND_KEYS.filter(([k]) => s.peerCnt[k]).map(([k, t, tn]) => <div key={k} className={"ata-" + tn} style={{ flex: s.peerCnt[k] + " 1 0" }}>{t} {s.peerCnt[k]}</div>)}</div>
+              <p>Average {s.peer.toFixed(1)} of 4 from {s.peerN}.</p>
+            </>
+          ) : <p>No ratings.</p>}
+        </div>
+        {flags}
+      </div>
+    </div>
+  );
+}
+
+// The tables under the list: the calls that are his, the watch group, the
+// other flags, the sound question and the rules.
+export function TaNeeds({ ta, students = ta.students, onPick }) {
+  const rows = students.flatMap(s => s.need.map((t, i) => <tr key={s.id + i}><td className="ata-nm">{i ? null : <NameBtn s={s} onPick={onPick} />}</td><td>{t}</td></tr>));
+  if (!rows.length) return null;
+  return (
+    <section className="ata-sec">
+      <h2 className="ata-h">Needs his call</h2>
+      <div className="ata-scroll"><table className="ata-t"><tbody>{rows}</tbody></table></div>
+    </section>
+  );
+}
+export function TaWatch({ ta, students = ta.students, onPick }) {
+  const watch = students.filter(s => s.group.length).sort((x, y) => (y.group.includes("named") - x.group.includes("named")) || x.name.localeCompare(y.name));
+  if (!watch.length) return null;
+  return (
+    <section className="ata-sec">
+      <h2 className="ata-h">Sofie Collet, Whitaker Tollmann and the visual story late group</h2>
+      <div className="ata-scroll"><table className="ata-t">
+        <thead><tr><th>Student</th><th>Visual story</th><th>Audio story</th><th>Pre-production</th><th>Reviews</th><th>Writing</th><th>Proposed</th></tr></thead>
+        <tbody>
+          {watch.map(s => (
+            <tr key={s.id}>
+              <td className="ata-nm"><NameBtn s={s} onPick={onPick} /></td>
+              <td>{s.group.includes("visual") ? s.visual.grade + ", " + s.visual.handed : s.visual.grade + ", on time"}</td>
+              <td>{s.none ? "No audio" : s.handed + (s.hoursLate > 0.5 ? ", late" : "") + (s.replaced ? ", file replaced " + s.replaced : "")}</td>
+              <td>{s.pre}</td>
+              <td>{s.reviews}</td>
+              <td>{s.none ? "" : STYLE_SAY[s.read.style?.level] || ""}</td>
+              <td><Chip l={s.none ? "" : ta.fin(s)} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </section>
+  );
+}
+export function TaFlags({ students, onPick }) {
+  const rows = students.flatMap(s => s.flags.map((t, i) => <tr key={s.id + i}><td className="ata-nm">{i ? null : <NameBtn s={s} onPick={onPick} />}</td><td>{t}</td></tr>));
+  if (!rows.length) return null;
+  return (
+    <section className="ata-sec">
+      <h2 className="ata-h">Other flags</h2>
+      <div className="ata-scroll"><table className="ata-t"><tbody>{rows}</tbody></table></div>
+    </section>
+  );
+}
+export function TaSound({ students, onPick }) {
+  return (
+    <section className="ata-sec">
+      <p className="ata-q">How was the sound quality?</p>
+      <div className="ata-scroll"><table className="ata-t">
+        <thead><tr><th>Student</th><th>{SOUND_KEYS.map(([k, t, c]) => <span key={k} className={"ata-l ata-key ata-" + c}>{t}</span>)}</th><th>Average</th></tr></thead>
+        <tbody>
+          {students.filter(s => s.letters).sort((x, y) => (x.peer || 9) - (y.peer || 9)).map(s => (
+            <tr key={s.id}>
+              <td className="ata-nm"><NameBtn s={s} onPick={onPick} /></td>
+              <td>{s.peerN ? <div className="ata-seg ata-mini">{SOUND_KEYS.filter(([k]) => s.peerCnt[k]).map(([k, t, c]) => <div key={k} className={"ata-" + c} title={t} style={{ flex: s.peerCnt[k] + " 1 0" }}>{s.peerCnt[k]}</div>)}</div> : "No ratings"}</td>
+              <td>{s.peerN ? s.peer.toFixed(1) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </section>
+  );
+}
+export function TaRules({ ta }) {
+  return (
+    <section className="ata-sec">
+      <h2 className="ata-h">Rules</h2>
+      <ul className="ata-ul">{[weightsSay(ta.weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ul>
+    </section>
+  );
+}
+export { LS as TA_LETTERS };
 
 export function AudioStoryTA({ config }) {
   const file = useInstructorRead(config, "audio-story-ta");
@@ -360,5 +566,18 @@ const CSS = `
 .ata-q{font-family:var(--pt-serif);font-size:28px;font-weight:500;margin:0 0 12px;line-height:1.1;color:${T.primary}}
 .ata-ul{margin:0;padding-left:20px;font-size:16px;line-height:1.45;color:${T.primary}}
 .ata-ul li{margin:2px 0}
+.ata-big{font-size:24px;min-width:60px;padding:6px 10px;border-radius:10px}
+.ata-huge{font-size:44px;min-width:104px;padding:10px 16px;border-radius:16px;line-height:1.1}
+.ata-card{display:flex;flex-direction:column;gap:18px;min-width:0;color:${T.primary}}
+.ata-top{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+.ata-top .ata-hd{margin:0;flex:1 1 300px}
+.ata-parts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.ata-part{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:${T.primary}}
+.ata-in{margin-top:0;border-top:0;padding-top:0}
+.ata-mini div{padding:0 6px}
+.aic .ata-card select.ata-pick{color:${S.page}}
+.aic .ata-card select.ata-pick option{color:${T.primary};background:${S.card}}
 @media (max-width:640px){.ata-nm{white-space:normal}}
 `;
+
+export const TA_CSS = CSS;
