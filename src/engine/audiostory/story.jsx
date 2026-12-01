@@ -29,6 +29,7 @@ import { pairsFor } from "./all.jsx";
 import { StoryFeedback } from "./feedback.jsx";
 import { Timeline, REVIEW_CSS } from "./prepages.jsx";
 import { useInstructorRead } from "./control.jsx";
+import { useTa, TaCard, TA_CSS } from "./storyta.jsx";
 import { pairOf } from "./pairs.js";
 import { audioStoryOf, problemsOf, wordsIn, clock, secondsOf, MAX_STORY_SECONDS, MAX_LISTEN_WORDS, soundKindSay, FONTS, FONTS_HREF, fontOf } from "./storymodel.js";
 import * as TOKENS from "../tokens.js";
@@ -164,8 +165,19 @@ const lockedNow = (lock, now = Date.now()) => !!(lock && lock.due && now > Date.
 // story's timeline in the instructor's read (the review page's file).
 function PeekStory({ classId, viewer, story, urls, by }) {
   const read = useInstructorRead({ id: classId }, "audio-story");
-  const line = read?.students?.[String(viewer?.id || "").trim().toLowerCase()]?.timeline || null;
-  return <div className="ass-solo"><style>{REVIEW_CSS}</style><AudioStoryView story={story} urls={urls} showPrivate by={by} line={line} /></div>;
+  const email = String(viewer?.id || "").trim().toLowerCase();
+  const mine = read?.students?.[email] || null, line = mine?.timeline || null;
+  // The proposed grade and comment sit above the story. Andrew, 2026-12-01:
+  // "can you put your proposed feedback at the very top of each students? so
+  // i can decide if i want to add extra feedback or not."
+  const ta = useTa({ id: classId });
+  const mark = ta.byEmail.get(email) || null;
+  return (
+    <>
+      {mark ? <div className="ass-solo" style={{ marginBottom: 22 }}><style>{TA_CSS}</style><TaCard ta={ta} s={mark} say={mine?.say || null} /></div> : null}
+      <div className="ass-solo"><style>{REVIEW_CSS}</style><AudioStoryView story={story} urls={urls} showPrivate by={by} line={line} /></div>
+    </>
+  );
 }
 
 export function AudioStorySheet({ store, viewer, classId, readOnly = false, editor = false, peek = false }) {
