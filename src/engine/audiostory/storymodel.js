@@ -23,6 +23,9 @@
 import { sourcePieces, nameOfLink } from "./readtext.js";
 
 export const MAX_STORY_SECONDS = 5 * 60;
+// Andrew, 2026-12-01: "up to 5 min 10 sec" is okay. The words still say five
+// minutes; a file passes up to this.
+export const PASS_STORY_SECONDS = MAX_STORY_SECONDS + 10;
 // Andrew, 2026-11-12: the listen line is the Summary now, "a 100 words, not
 // 40 words. way too few." The field is still `listen`.
 export const MAX_LISTEN_WORDS = 100;
@@ -110,7 +113,7 @@ export const clock = (seconds) => {
 export function problemsOf(story) {
   const out = [];
   if (!story.audio) out.push("Upload your audio file.");
-  else if (story.audio.seconds > MAX_STORY_SECONDS + 0.9) out.push("Your story runs " + clock(story.audio.seconds) + ". The limit is " + clock(MAX_STORY_SECONDS) + ", so cut it down and upload the file again.");
+  else if (story.audio.seconds > PASS_STORY_SECONDS + 0.9) out.push("Your story runs " + clock(story.audio.seconds) + ". The limit is " + clock(MAX_STORY_SECONDS) + ", so cut it down and upload the file again.");
   if (!story.cover) out.push("Add your cover picture.");
   if (!story.headline.trim()) out.push("Write a headline.");
   const w = wordsIn(story.listen);

@@ -32,7 +32,7 @@ import { useInstructorRead } from "./control.jsx";
 import { useTa, TaCard, TA_CSS } from "./storyta.jsx";
 import { ENGINE } from "../../config/registry.js";
 import { pairOf } from "./pairs.js";
-import { audioStoryOf, problemsOf, wordsIn, clock, secondsOf, MAX_STORY_SECONDS, MAX_LISTEN_WORDS, soundKindSay, FONTS, FONTS_HREF, fontOf } from "./storymodel.js";
+import { audioStoryOf, problemsOf, wordsIn, clock, secondsOf, MAX_STORY_SECONDS, PASS_STORY_SECONDS, MAX_LISTEN_WORDS, soundKindSay, FONTS, FONTS_HREF, fontOf } from "./storymodel.js";
 import * as TOKENS from "../tokens.js";
 
 export const AUDIO_STORY_KEY = "audio-story";
@@ -303,7 +303,7 @@ export function AudioStorySheet({ store, viewer, classId, readOnly = false, edit
         setUrls(m => ({ ...m, [path]: URL.createObjectURL(blob) }));
         set("cover", JSON.stringify({ path, w, h }));
       } else {
-        const value = await sendAudio({ file, classId, viewerId: viewer.id, maxSeconds: MAX_STORY_SECONDS, onProgress: (p) => patch({ stage: "Uploading", progress: p }) });
+        const value = await sendAudio({ file, classId, viewerId: viewer.id, maxSeconds: PASS_STORY_SECONDS, onProgress: (p) => patch({ stage: "Uploading", progress: p }) });
         set("audio", value);
       }
       setSending(null);
@@ -373,7 +373,7 @@ export function AudioStorySheet({ store, viewer, classId, readOnly = false, edit
                 {urls[story.audio.path] ? <audio controls preload="metadata" src={urls[story.audio.path]} /> : <span className="ass-muted">Loading your file</span>}
                 <div className="ass-row">
                   <span className="ass-file">{story.audio.name || "Your file"}</span>
-                  <span className={story.audio.seconds <= MAX_STORY_SECONDS + 0.9 ? "ass-file" : "ass-bad"}>{clock(story.audio.seconds)}{story.audio.seconds <= MAX_STORY_SECONDS + 0.9 ? "" : ", over the five minutes"}</span>
+                  <span className={story.audio.seconds <= PASS_STORY_SECONDS + 0.9 ? "ass-file" : "ass-bad"}>{clock(story.audio.seconds)}{story.audio.seconds <= PASS_STORY_SECONDS + 0.9 ? "" : ", over the five minutes"}</span>
                   <button type="button" className="ass-mini" disabled={!canEdit || !!sending} onClick={() => audioInput.current && audioInput.current.click()}>Swap the file</button>
                 </div>
               </div>
