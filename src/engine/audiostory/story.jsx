@@ -30,6 +30,7 @@ import { StoryFeedback } from "./feedback.jsx";
 import { Timeline, REVIEW_CSS } from "./prepages.jsx";
 import { useInstructorRead } from "./control.jsx";
 import { useTa, TaCard, TA_CSS } from "./storyta.jsx";
+import { ENGINE } from "../../config/registry.js";
 import { pairOf } from "./pairs.js";
 import { audioStoryOf, problemsOf, wordsIn, clock, secondsOf, MAX_STORY_SECONDS, MAX_LISTEN_WORDS, soundKindSay, FONTS, FONTS_HREF, fontOf } from "./storymodel.js";
 import * as TOKENS from "../tokens.js";
@@ -174,7 +175,7 @@ function PeekStory({ classId, viewer, story, urls, by }) {
   const mark = ta.byEmail.get(email) || null;
   return (
     <>
-      {mark ? <div className="ass-solo" style={{ marginBottom: 22 }}><style>{TA_CSS}</style><TaCard ta={ta} s={mark} say={mine?.say || null} /></div> : null}
+      {mark ? <div className="ass-solo" style={{ marginBottom: 22, "--ca-accent-ink": ENGINE[classId]?.accent || "#4338ca" }}><style>{TA_CSS}</style><TaCard ta={ta} s={mark} say={mine?.say || null} /></div> : null}
       <div className="ass-solo"><style>{REVIEW_CSS}</style><AudioStoryView story={story} urls={urls} showPrivate by={by} line={line} /></div>
     </>
   );
