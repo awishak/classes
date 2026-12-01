@@ -27,6 +27,8 @@ import { AUDIO_RESEARCH_KEY, researchHref } from "./research.jsx";
 import { AUDIO_PRE_KEY } from "./pre.jsx";
 import { pairsFor } from "./all.jsx";
 import { StoryFeedback } from "./feedback.jsx";
+import { Timeline, REVIEW_CSS } from "./prepages.jsx";
+import { useInstructorRead } from "./control.jsx";
 import { pairOf } from "./pairs.js";
 import { audioStoryOf, problemsOf, wordsIn, clock, secondsOf, MAX_STORY_SECONDS, MAX_LISTEN_WORDS, soundKindSay, FONTS, FONTS_HREF, fontOf } from "./storymodel.js";
 import * as TOKENS from "../tokens.js";
@@ -82,7 +84,7 @@ const useStoryFonts = () => useEffect(() => {
 // the instructor's read; a classmate never sees them.
 // playerRef hands the player to the page around the story, so the review
 // page can read where a listener is and play a picked section.
-export function AudioStoryView({ story, urls, showPrivate = false, by = "", playerRef = null }) {
+export function AudioStoryView({ story, urls, showPrivate = false, by = "", playerRef = null, line = null }) {
   // Andrew, 2026-11-12: "White page versus Black page, we can remove that."
   const theme = "light";
   useStoryFonts();
@@ -110,6 +112,7 @@ export function AudioStoryView({ story, urls, showPrivate = false, by = "", play
         {story.audio
           ? (clip ? <audio ref={player} className="asr-player" controls preload="metadata" src={clip} /> : <div className="asr-wait">Loading your story</div>)
           : <p className="asr-empty">Your story's player shows up here once you upload your file on the left.</p>}
+        {clip && line && line.parts && line.parts.length ? <div style={{ margin: "14px 0 4px" }}><Timeline line={line} onSeek={jump} /></div> : null}
         {chapters.length ? (
           <ol className="asr-chapters">
             {chapters.map(c => <li key={c.id}><button type="button" className="asr-chapter" onClick={() => jump(secondsOf(c.at))}><span className="asr-chapter-t">{clock(secondsOf(c.at))}</span>{c.name.trim()}</button></li>)}
@@ -151,6 +154,19 @@ async function lockOf({ classId, viewerId }) {
   return { due, until };
 }
 const lockedNow = (lock, now = Date.now()) => !!(lock && lock.due && now > Date.parse(lock.due) && !(lock.until && Date.parse(lock.until) > now));
+
+// A student's story as the instructor opens it from Grade Flow: the story's
+// own audio and its bars by voice come first, and the pre-production feedback
+// with the pre-production clip sits under it. Andrew, 2026-12-01, of the
+// feedback panel that used to open the page: "you have their pre-pro audio at
+// the top! I thought that was their new audio ... when i review, i want to
+// see their new audio with NEW audio bars at the top." The bars are the
+// story's timeline in the instructor's read (the review page's file).
+function PeekStory({ classId, viewer, story, urls, by }) {
+  const read = useInstructorRead({ id: classId }, "audio-story");
+  const line = read?.students?.[String(viewer?.id || "").trim().toLowerCase()]?.timeline || null;
+  return <div className="ass-solo"><style>{REVIEW_CSS}</style><AudioStoryView story={story} urls={urls} showPrivate by={by} line={line} /></div>;
+}
 
 export function AudioStorySheet({ store, viewer, classId, readOnly = false, editor = false, peek = false }) {
   const [answers, setAnswers] = useState(null);
@@ -305,7 +321,8 @@ export function AudioStorySheet({ store, viewer, classId, readOnly = false, edit
   if (!answers) return <div className="ass"><style>{CSS}</style><p className="ass-p">{STATUS[status] || "Loading"}</p></div>;
   // peek: the instructor viewing as this student from the worksheet page's
   // menu, so the feedback the student has at the top of the page is here too.
-  if (readOnly) return <div className="ass"><style>{CSS}</style>{peek ? <div className="ass-solo"><StoryFeedback classId={classId} viewer={viewer} as={viewer?.id || ""} /></div> : null}<div className="ass-solo"><AudioStoryView story={story} urls={urls} showPrivate by={by} /></div></div>;
+  if (readOnly && peek) return <div className="ass"><style>{CSS}</style><PeekStory classId={classId} viewer={viewer} story={story} urls={urls} by={by} /><div className="ass-solo"><StoryFeedback classId={classId} viewer={viewer} as={viewer?.id || ""} /></div></div>;
+  if (readOnly) return <div className="ass"><style>{CSS}</style><div className="ass-solo"><AudioStoryView story={story} urls={urls} showPrivate by={by} /></div></div>;
 
   const problems = problemsOf(story);
   const listenWords = wordsIn(story.listen);
