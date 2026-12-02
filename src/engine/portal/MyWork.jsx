@@ -285,6 +285,33 @@ function GradeBlock({ asg, st, said, onOpen }) {
     </article>
   );
 }
+// The whole quarter in one table, each row a way into that challenge.
+// Andrew, 2026-12-01: "i'm good with teh table, but present it as somehting
+// where they cna click on tehir shit ... color code them for students."
+// The colour follows the grade: a for the top of either scale, down to f for
+// a zero. Work with no grade yet has no colour.
+const TONE = { exceptional: "a", a: "a", complete: "a", b: "b", revisions: "b", "revisions-c": "b", "late-c": "b",
+  c: "c", d: "d", notquite: "d", f: "f", incomplete: "f", "incomplete-c": "f", nosub: "f", notsubmitted: "f" };
+const cellOf = (st) => st.state === "graded" ? { word: st.letter, tone: TONE[st.grade?.bucket] || "" }
+  : st.state === "missed" ? { word: "Missed", tone: "f" }
+  : st.state === "turnedIn" ? { word: "Turned in", tone: "" }
+  : st.state === "checking" ? { word: "Checking", tone: "" }
+  : { word: "", tone: "" };
+function GradeTable({ rows, onOpen }) {
+  return (
+    <div className="pt-gt">
+      {rows.map(({ asg, st }) => { const c = cellOf(st); return (
+        <button type="button" key={asg.id} className="pt-gtRow pt-focus" onClick={() => onOpen(asg.id)}>
+          <span className="t">{asg.title}</span>
+          <span className="d">{asg.due ? dueWords(asg.due, asg.dueTime) : ""}</span>
+          <span className={"g" + (c.tone ? " tone-" + c.tone : "")}>{c.word}</span>
+          <span className="pt-chev" aria-hidden="true">›</span>
+        </button>
+      ); })}
+    </div>
+  );
+}
+
 // Andrew's words, 2026-12-01, in his order.
 const GRADE_DEFS = [
   ["F", "Failing work that does not meet any requirements."],
@@ -299,15 +326,8 @@ export function MyGradesPage({ config, data, name, go }) {
   const rows = visibleAssignments(config, data).map(asg => ({ asg, st: workOf(config, data, asg, name, unseen) }));
   const open = (aid) => go("assignments/" + aid);
   const graded = rows.filter(r => r.st.state === "graded");
-  const missed = rows.filter(r => r.st.state === "missed");
-  const rest = rows.filter(r => r.st.state !== "graded" && r.st.state !== "missed");
   // What he said on a challenge after its grade went out.
   const saidOn = (r) => r.st.grade ? alive(data?.assignmentLog?.[r.asg.id]?.[name]).filter(e => e.type === "comment" && e.from !== "student" && e.ts > r.st.grade.ts) : [];
-  const group = (label, rs) => rs.length ? (
-    <div className="pt-day"><Sec name={label} /><div className="pt-stack">
-      {rs.map(r => <WorkRow key={r.asg.id} asg={r.asg} st={r.st} config={config} onOpen={() => open(r.asg.id)} />)}
-    </div></div>
-  ) : null;
   return (
     <div className="pt-body" style={{ gap: 24 }}>
       <div className="pt-scale">
@@ -315,13 +335,12 @@ export function MyGradesPage({ config, data, name, go }) {
         <dl>{GRADE_DEFS.map(([g, w]) => <div key={g}><dt>{g}</dt><dd>{w}</dd></div>)}</dl>
         <p className="after">In this class, I use holistic grading. That means that your final grade is not set until all your work is completed, which gives you the opportunity to show growth throughout the quarter.</p>
       </div>
+      <GradeTable rows={rows} onOpen={open} />
       {graded.length ? (
-        <div className="pt-day"><Sec name="Graded" /><div className="pt-stack" style={{ gap: 12 }}>
+        <div className="pt-stack" style={{ gap: 12 }}>
           {graded.map(r => <GradeBlock key={r.asg.id} asg={r.asg} st={r.st} said={saidOn(r)} onOpen={() => open(r.asg.id)} />)}
-        </div></div>
+        </div>
       ) : null}
-      {group("Missed", missed)}
-      {group("Not graded yet", rest)}
     </div>
   );
 }
