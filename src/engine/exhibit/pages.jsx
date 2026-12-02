@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
-import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, PRE_ASKS } from "./model.js";
+import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
 import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
 import { Shell } from "../audiostory/control.jsx";
@@ -185,8 +185,8 @@ export function ExhibitReview({ config, roster = [] }) {
           {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
           {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
           {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
-          {PRE_ASKS.filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
-          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).map(p => p.name).filter(Boolean).join(", ") : ""}.</span>
+          {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
+          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).map(p => p.name).filter(Boolean).join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
           {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
           <span className="pt-acts"><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</span>
@@ -200,6 +200,7 @@ export function ExhibitReview({ config, roster = [] }) {
 const RULES = [
   ["What a project is", [
     "One of three things: an exhibit built on the page, a film linked from YouTube, Vimeo or Google Drive, or one .html file the student made.",
+    "A film project can hold a link to the film, a transcript or long description written in a box, and an uploaded audio file. The student can do any and all of the three, and the builder says so. The checklist counts the film as there with any one of them, and asks for captions only when a film is linked. The project page shows the film, then the audio, then the words.",
     "Every project carries a headline, a summary of up to 50 words, sources, and a line on how AI was used.",
     "A pair shares one project. Who is a pair comes from the pairs on the preferences review. Everyone else works alone.",
     "A student gets no project until Release is pressed on the preferences review. Before that the builder's address shows one line saying the final project is not open yet. A practice class has no preferences and is always open.",
@@ -208,6 +209,8 @@ const RULES = [
   ["Pre-production", [
     "The first step of the builder: the topic, the way of making, a headline, a summary, and for an exhibit each page named with what goes on the page.",
     "Pre-production lists every topic approved for the team, a pair's six at most. The team picks one and can write a modification under the list. A student with no approved topic gets the write-in box alone. In COMM 3 the list is every topic off the team's sheets, each marked Approved or Not approved yet, with who the student is working with above the list and one more question under the list, seen only by the makers and Dr. Ishak. Under the summary COMM 3 answers seven questions from the visual story and audio story pre-productions, whichever way the project is made, and pre-production is Done only with all of them answered.",
+    "Under the summary COMM 118 answers five questions: what will make the project unique, what concepts it connects to from class, how the team defines those concepts, what new information would surprise people, and who is being interviewed, when and why. Pre-production is Done only with all five answered, whichever way the project is made.",
+    "Submit pre-production is the button at the bottom of the step, in both classes. It can be pressed at any time, and the server writes the time. If pre-production is not Done, the builder first asks: \"Are you sure? You haven't completed everything. It's okay to submit now and fix later if you'd like to, but better to submit when completed.\" Submit now sends it, Keep working does not. The review row still says not done yet beside the submit time. A team can press it again after a change; the review page shows the latest time and the first one. It can be pressed after December 3, and the time shows that.",
     "Until Mark pre-production complete is pressed for a team on the review page, pre-production is the only step that team sees. Pressing the chip again closes the other steps.",
     "Due Thursday, December 3, at 11:59 PM. The review page says Done once a topic picked or written in, a headline, a summary and a plan on every page are there.",
     "Nothing locks on December 3. Pre-production is the skeleton the student keeps building on, in the same file.",
@@ -228,7 +231,7 @@ const RULES = [
     "COMM 3: a headline, a summary, the AI line, 5 sources with at least 2 academic, an audio clip, an interview, and images or video.",
     "COMM 118: a headline, a summary, the AI line, 5 academic and 5 popular press sources, 3 concepts, an audio clip, and 10 images, graphics, videos or interactive things.",
     "Toward the ten, every image counts, so a gallery of four is four. A video, a post or chart, a timeline, a map and a quiz count one each. Audio does not count.",
-    "Every image needs a description and a credit, and every audio clip needs a transcript. A film needs captions.",
+    "Every image needs a description and a credit, and every audio clip needs a transcript. A linked film needs captions.",
     "The checklist never blocks anything. It shows the student, and the review page, what is still missing.",
   ]],
   ["Sharing and release", [

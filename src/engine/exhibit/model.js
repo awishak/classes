@@ -43,6 +43,19 @@ export const PRE_ASKS = [
   ["new", "What's the new piece of information in here that no other story will have?"],
   ["who", "Who are you interviewing, and when, and why?"],
 ];
+// Andrew, 2026-12-02: "make comm 118 pre-production more robust ... add 5
+// questions". The first four are his sentences from that message (he said yes
+// to "concepts" over "topics" in the third); the fifth is the interview
+// question off the COMM 3 list, his pick. Same q_ fields, same rule.
+export const PRE_ASKS_118 = [
+  ["unique", "What will you do to make this unique?"],
+  ["concepts", "What concepts does it connect to from class?"],
+  ["define", "How would you define those concepts?"],
+  ["surprise", "What is some new information that people would be surprised to hear?"],
+  ["who", "Who are you interviewing, and when, and why?"],
+];
+/** The written questions a class answers in pre-production. */
+export const asksOf = (cls) => (cls === "comm118" ? PRE_ASKS_118 : ALL_TOPICS.includes(cls) ? PRE_ASKS : []);
 export const PART_SAY = "How are you going to be a part of this? How is it going to be special to you? What are you bringing to this that makes it unique, that nobody else would do?";
 
 export const WAYS = [
@@ -229,8 +242,10 @@ export function checklist(doc, classId) {
     out.push(line("academic", "Academic sources", sourcesOf(d, "academic"), 2));
   }
   if (d.way === "film") {
-    out.push(yes("film", "A link to your film", !!videoOf(d.film?.url)));
-    out.push(yes("captions", "Captions are on", d.film?.captions === true));
+    // Andrew, 2026-12-02: a transcript or long description can stand in for the film, and so can an audio file; any and all of the three.
+    const parts = filmParts(d);
+    out.push(yes("film", "Your film: a link, a transcript or long description, or an audio file", parts.link || parts.text || parts.audio));
+    if (parts.link) out.push(yes("captions", "Captions are on", d.film?.captions === true));
     return out;
   }
   if (d.way === "html") { out.push(yes("html", "Your HTML file", !!safeUrl(d.html?.url))); return out; }
@@ -250,12 +265,15 @@ export function checklist(doc, classId) {
   return out;
 }
 
+/** What a film project has on file: the linked film, the transcript or long description, the audio file. */
+export const filmParts = (d) => ({ link: !!videoOf(d?.film?.url), text: !!String(d?.film?.text || "").trim(), audio: !!safeUrl(d?.film?.audio) });
+
 /** Whether the outline, the builder's first step, is there: a topic picked or written in, a headline, a summary, and a plan on every page. */
 export function outlineDone(doc) {
   const d = doc || {};
   if (!String(d.topic?.text || "").trim() && !String(d.topic?.change || "").trim()) return false;
   if (!String(d.headline || "").trim() || !String(d.summary || "").trim()) return false;
-  if (ALL_TOPICS.includes(d.cls) && !d.staff && (!String(d.part || "").trim() || PRE_ASKS.some(([k]) => !String(d["q_" + k] || "").trim()))) return false;
+  if (!d.staff && ((ALL_TOPICS.includes(d.cls) && !String(d.part || "").trim()) || asksOf(d.cls).some(([k]) => !String(d["q_" + k] || "").trim()))) return false;
   if (d.way !== "exhibit") return true;
   const pages = d.pages || [];
   return pages.length > 0 && pages.every(p => String(p.name || "").trim() && String(p.plan || "").trim());
@@ -314,7 +332,7 @@ export function mergeDocs(server, incoming) {
 
 /** What a reader gets: the file without the makers' private parts. */
 export function publicDoc(doc) {
-  const { who, preview, makers, gone, at, topic, part, ...rest } = doc || {};
+  const { who, preview, makers, gone, at, topic, part, handed, handedFirst, ...rest } = doc || {};
   for (const k of Object.keys(rest)) if (k.startsWith("q_")) delete rest[k];
   return rest;
 }

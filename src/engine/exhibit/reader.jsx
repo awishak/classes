@@ -708,7 +708,9 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
     {doc.sample && <p className="samp" role="note">This is a sample structure, but the text was written by AI.</p>}
     {!exhibit ? <>
       <Cover doc={doc} />
-      {doc.way === "film" ? <div className="gut"><div className="film">{videoOf(doc.film?.url) ? <div className="video"><iframe src={videoOf(doc.film.url).src} title={doc.headline || "The film"} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div> : <Frame kind="Your film" />}</div><Sources doc={doc} /></div>
+      {doc.way === "film" ? <div className="gut"><div className="film">{videoOf(doc.film?.url) ? <div className="video"><iframe src={videoOf(doc.film.url).src} title={doc.headline || "The film"} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div> : !srcUrl(doc.film?.audio) && !String(doc.film?.text || "").trim() ? <Frame kind="Your film" /> : null}</div>
+        {srcUrl(doc.film?.audio) && <div className="blk col"><AudioClip b={{ url: doc.film.audio, title: doc.headline || "The film, in audio" }} /></div>}
+        {String(doc.film?.text || "").trim() && <div className="blk col txt first">{paras(doc.film.text).map((p, i) => <p key={i}>{inline(p)}</p>)}</div>}<Sources doc={doc} /></div>
         : <><OwnHtml url={doc.html?.url} /><div className="gut"><Sources doc={doc} /></div></>}
     </> : scroll ? <>
       <Cover doc={doc} />{bar}

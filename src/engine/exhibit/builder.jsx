@@ -20,7 +20,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Reader, { useExhibitFonts } from "./reader.jsx";
-import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, PRE_ASKS, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
+import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, asksOf, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
 import { ENGINE } from "../../config/registry.js";
 import { defaultCopy } from "../finalproject/sheet.jsx";
@@ -400,6 +400,7 @@ function Builder({ classId, viewer, as }) {
   const [doc, setDoc] = useState(null);
   const [err, setErr] = useState("");
   const [locked, setLocked] = useState(false);
+  const [asking, setAsking] = useState(false);     // "Are you sure?" under an unfinished pre-production
   const [waiting, setWaiting] = useState(false);   // the teams and topics are not released yet
   const [me, setMe] = useState("");
   const [topics, setTopics] = useState([]);        // the topics approved for this team
@@ -439,7 +440,7 @@ function Builder({ classId, viewer, as }) {
     busy.current = true; dirty.current = false; setSaved("Saving");
     try {
       const out = await saveDoc(classId, docRef.current, as);
-      setDoc(d => { const base = out.doc ? mergeDocs(out.doc, d) : d; return { ...base, rev: out.rev }; });
+      setDoc(d => { const base = out.doc ? mergeDocs(out.doc, d) : d; return { ...base, rev: out.rev, ...(out.handed ? { handed: out.handed, handedFirst: out.handedFirst || out.handed } : {}) }; });
       if (out.doc) toast("Your partner's changes came in");
       setSaved(dirty.current ? "Saving" : "Saved");
     } catch (e) { if (e.locked) setLocked(true); else dirty.current = true; setSaved(e.locked ? "Closed" : "Not saved"); }
@@ -461,7 +462,7 @@ function Builder({ classId, viewer, as }) {
   // A partner's work comes in while this side is idle.
   useEffect(() => {
     if (!doc || ((doc.makers || []).length < 2 && full) || locked) return;
-    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 20000);
+    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 3000);
     return () => clearInterval(t);
   }, [classId, as, doc?.id, locked, full]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -494,7 +495,7 @@ function Builder({ classId, viewer, as }) {
   // Finishing the outline, or the whole checklist, gets a moment.
   const nowState = { outline: outlineDone(doc), all: list.length > 0 && done === list.length };
   if (was.current && !locked) {
-    if (nowState.outline && !was.current.outline) setTimeout(() => { setParty(Date.now()); toast("Your pre-production is done"); }, 0);
+    if (nowState.outline && !was.current.outline) setTimeout(() => { setParty(Date.now()); toast("Your pre-production is ready to submit"); }, 0);
     else if (nowState.all && !was.current.all) setTimeout(() => { setParty(Date.now()); toast("Everything on the checklist is done"); }, 0);
   }
   was.current = nowState;
@@ -525,6 +526,7 @@ function Builder({ classId, viewer, as }) {
   // Until he marks the outline complete, the outline is the whole builder.
   const STEPS = !full ? [["outline", "Pre-production"]] : [["outline", "Pre-production"], ...(exhibit ? [["build", "Build"]] : []), ["sources", "Sources"], ["look", "Look"], ["check", "Checklist"], ["share", "Share"]];
   const topic = doc.topic || {};
+  const hand = () => { const t = now(); top({ handed: t, handedFirst: doc.handedFirst || t }); setAsking(false); toast("Pre-production submitted"); };
   const setTopic = (patch) => top({ topic: { ...topic, ...patch } });
   const at = STEPS.findIndex(s => s[0] === step);
   const goStep = (id) => { setStep(id); setAdding(null); if (pane.current) pane.current.scrollTo({ top: 0 }); };
@@ -558,16 +560,22 @@ function Builder({ classId, viewer, as }) {
           <div className="tiles">{WAYS.map(w => <button type="button" className="tile" key={w.id} aria-pressed={doc.way === w.id} onClick={() => { top({ way: w.id }); toast(w.name + " chosen"); }}>{w.name}<small>{w.id === "exhibit" ? "Built here, page by page" : w.id === "film" ? "One video, linked" : "A file you made"}</small></button>)}</div>
           <F label="Headline" value={doc.headline} onChange={v => top({ headline: v })} />
           <F label="Summary" area value={doc.summary} onChange={v => top({ summary: v })} hint={`${words(doc.summary)} of ${SUMMARY_WORDS} words`} over={words(doc.summary) > SUMMARY_WORDS} />
-          {ALL_TOPICS.includes(classId) && PRE_ASKS.map(([k, say]) => <F key={k} label={say} area value={doc["q_" + k]} onChange={v => top({ ["q_" + k]: v })} />)}
+          {asksOf(classId).map(([k, say]) => <F key={k} label={say} area value={doc["q_" + k]} onChange={v => top({ ["q_" + k]: v })} />)}
           <h3>Cover image</h3>
           <ImageFields classId={classId} as={as} url={doc.cover?.url} alt={doc.cover?.alt} credit={doc.cover?.credit} noCap set={p => top({ cover: { ...(doc.cover || {}), ...p } })} />
           {/* Andrew, 2026-11-30, above the pages, the film link and the file box. */}
           {!full && <p className="team draft"><b>This is a first draft.</b> I want you to attempt something this week.</p>}
           {doc.way === "film" && <>
             <h3>Your film</h3>
+            <p className="say">Link your film, write a transcript or a long description of your film, or add an audio file. You can do any and all of these.</p>
             <F label="Link to the film" type="url" value={doc.film?.url} onChange={v => top({ film: { ...(doc.film || {}), url: v } })} placeholder="YouTube, Vimeo or Google Drive" />
             {doc.film?.url && !videoOf(doc.film.url) && <p className="err">This link is not a YouTube, Vimeo or Google Drive video.</p>}
             <label className="f" style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!doc.film?.captions} onChange={e => top({ film: { ...(doc.film || {}), captions: e.target.checked } })} /> Captions are on</label>
+            <F label="Transcript or long description of your film" area rows={8} value={doc.film?.text} onChange={v => top({ film: { ...(doc.film || {}), text: v } })} />
+            <label className="f"><span>Audio file</span></label>
+            {safeUrl(doc.film?.audio) && <audio controls preload="metadata" src={doc.film.audio} style={{ width: "100%", marginBottom: 8 }} />}
+            <Upload classId={classId} as={as} accept={AUD} what="Audio file" say={doc.film?.audio ? "Replace the audio file" : "Choose an audio file: m4a, mp3, wav or aac"} onDone={o => top({ film: { ...(doc.film || {}), audio: o.url } })} />
+            {doc.film?.audio && <div className="rowb" style={{ marginTop: 8 }}><button type="button" className="btn ghost sm" onClick={() => top({ film: { ...(doc.film || {}), audio: "" } })}>Remove the audio file</button></div>}
           </>}
           {doc.way === "html" && <>
             <h3>Your HTML file</h3>
@@ -584,6 +592,10 @@ function Builder({ classId, viewer, as }) {
             </div></div>)}
             <button type="button" className="addhere thin" onClick={addPage} disabled={pages.length >= MAX_PAGES}>{GLYPH.plus} Add a page</button>
           </>}
+          {/* Andrew, 2026-12-02: "add a submit button to this and comm 3". The server sets the time. */}
+          {/* Andrew, later the same day: an unfinished pre-production can be submitted, and the builder asks the student first. The question is his sentence. */}
+          {asking && !outlineDone(doc) ? <div className="team" style={{ marginTop: 20 }}><p style={{ margin: "0 0 12px" }}><b>Are you sure?</b> You haven&apos;t completed everything. It&apos;s okay to submit now and fix later if you&apos;d like to, but better to submit when completed.</p><div className="rowb"><button type="button" className="btn" onClick={hand}>Submit now</button><button type="button" className="btn ghost" onClick={() => setAsking(false)}>Keep working</button></div></div>
+            : <div className="rowb" style={{ marginTop: 20 }}><button type="button" className="btn" disabled={locked} onClick={() => (outlineDone(doc) ? hand() : setAsking(true))}>{doc.handed ? "Submit again" : "Submit pre-production"}</button>{doc.handed && <span className="say" style={{ margin: 0 }}>Submitted {dateSay(doc.handed)}</span>}</div>}
         </>}
 
         {step === "build" && exhibit && cur && <>

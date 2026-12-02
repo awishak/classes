@@ -307,3 +307,32 @@ never as a bare list. No em dashes, no emojis, plain sentences, no invented
 copy on his pages, no commentary. Student tools have to look designed on the
 first pass: render the page and look at the picture before showing him. Say
 what was checked and what was not.
+
+## COMM 118 questions and Submit (2026-12-02)
+
+Andrew: "make comm 118 pre-production more robust ... add 5 questions", and
+"add a submit button to this and comm 3". Built, seen on the demo page only
+(`private/exhibit-builder/demo-pre.html?answered=1&bottom=1&press=1`), not run
+against the live store.
+
+- `PRE_ASKS_118` in `model.js`, five questions, his words. `asksOf(cls)` gives
+  a class its list; the builder, the review page and `outlineDone` all read
+  it. All five are required for pre-production to count as done. Four COMM 118
+  teams read as done before this and flip back until they answer.
+- **Submit pre-production** sits at the bottom of the step in every class,
+  never greyed. Unfinished, it asks his "Are you sure?" sentence first, with
+  Submit now and Keep working (his change, the same day). A press saves `handed` through the normal save;
+  the server sees a newer `at.handed` and writes its own
+  time (`handed`, and `handedFirst` once). Nothing locks, so a press after
+  December 3 goes through and the time shows it ("let them submit after dec
+  3"). The review row says Submitted with the time, or Not submitted.
+- Not done: a submit does not reach the class work log, so the Final
+  pre-production challenge card and To Grade do not know about it. The partner
+  check is 3 seconds now, not 20 (Parker Fryberger asked).
+- **Film, any and all of three** (Andrew, the same day: "allow all people to
+  upload a transcript or long description of their film instead of the film.
+  also an audio file if they want. explain they can do any and all of these").
+  `film.text` is a box and `film.audio` an uploaded file, beside `film.url`.
+  `filmParts` in `model.js`; the checklist counts the film with any one and
+  asks for captions only on a link; the reader shows film, audio, then words.
+  The builder's film section was seen as a picture; the reader's was not.

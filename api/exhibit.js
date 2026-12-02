@@ -124,7 +124,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
+  ...(full ? { makers: doc.makers, preview: doc.preview, outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {
@@ -270,6 +270,10 @@ export default async function handler(req, res) {
     if (server?.__error) return res.status(502).json({ ok: false, error: `The store said ${server.__error}.` });
     if (!server) return res.status(404).json({ ok: false, error: "Open the project first." });
     const merged = mergeDocs(server, incoming);
+    // Submit pre-production: the press comes in as a new `handed`; the time is set here. An unfinished one can be submitted too (the builder asks first).
+    if ((incoming.at?.handed || 0) > (server.at?.handed || 0) && incoming.handed) merged.handed = Date.now();
+    else merged.handed = server.handed;
+    merged.handedFirst = server.handedFirst || merged.handed;
     merged.rev = (server.rev || 0) + 1;
     merged.updated = Date.now();
     const text = JSON.stringify(merged);
@@ -277,7 +281,7 @@ export default async function handler(req, res) {
     if (!(await writeJson(fileFor(cls, id), merged))) return res.status(502).json({ ok: false, error: "The project did not save." });
     // The whole file goes back only when a partner's work came in with it.
     const moved = (server.rev || 0) !== (incoming.rev || 0);
-    return res.status(200).json({ ok: true, rev: merged.rev, doc: moved ? merged : undefined });
+    return res.status(200).json({ ok: true, rev: merged.rev, handed: merged.handed || 0, handedFirst: merged.handedFirst || 0, doc: moved ? merged : undefined });
   }
 
   return res.status(400).json({ ok: false, error: "Nothing to do." });
