@@ -92,6 +92,16 @@ export function withWorksheetSubmits(data, config, sheets) {
         }].sort((a, b) => (a.ts || 0) - (b.ts || 0)) };
       });
     });
+    // A card of the student's own that points at the worksheet alone opens
+    // whoever is signed in, whether or not their sheet was ever submitted.
+    // Andrew, 2026-12-01, of a student who uploaded late and never pressed
+    // Submit: "why can't i see the story here". Every such link names them.
+    rosterOf(config, data).forEach(s => {
+      const log = (al || data.assignmentLog || {})[asg.id]?.[s.name];
+      if (!log || !log.some(e => e.type === "submission" && e.link && toSheet(e.link) && e.link !== theirs(s))) return;
+      al = al || { ...(data.assignmentLog || {}) };
+      al[asg.id] = { ...(al[asg.id] || {}), [s.name]: log.map(e => (e.type === "submission" && e.link && toSheet(e.link) ? { ...e, link: theirs(s) } : e)) };
+    });
   });
   return al ? { ...data, assignmentLog: al } : data;
 }
