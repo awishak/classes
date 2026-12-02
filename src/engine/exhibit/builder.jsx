@@ -16,12 +16,23 @@
 //   - A checklist per class ticks itself and never blocks anything.
 //   - Undo brings back a deleted block or page.
 //   - Laptop for building; a phone gets the form above the page.
+//
+// Andrew, 2026-12-02, on adding blocks: "they should be able to add it
+// directly on to the right panel of the site... the left panel is page
+// outline on bottom, block adder on top. they click add, a block adder window
+// pops up on left, and then in the much larger right side, they drag and drop
+// to add to the page." And: "use mailchimp's style of building emails as a
+// template". So Add a block opens the block list over the outline, a block is
+// dragged from the list onto the page and a line shows where the block will
+// land, and a press on a block still adds the block for anyone not dragging.
+// The picked block carries a small bar on the page: drag, up, down, remove.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Reader, { useExhibitFonts } from "./reader.jsx";
-import { BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, asksOf, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
+import { GROUPS, noteSafe, BLOCKS, blockName, newBlock, newPage, newSource, WAYS, TYPES, PALETTES, LAYOUTS, MAX_PAGES, SUMMARY_WORDS, FINAL_DUE, OUTLINE_DUE, ALL_TOPICS, PART_SAY, asksOf, words, wordCount, checklist, outlineDone, mergeDocs, videoOf, embedOf, safeUrl, exhibitHref } from "./model.js";
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
+import { ExtraEditor, EXTRA_FORMS } from "./forms.jsx";
 import { ENGINE } from "../../config/registry.js";
 import { defaultCopy } from "../finalproject/sheet.jsx";
 
@@ -207,6 +218,27 @@ const CSS = `
 .xb .starts .mini{display:flex;flex-direction:column;gap:4px;background:var(--sunk);border-radius:10px;padding:10px}
 .xb .starts .mini i{display:block;height:7px;border-radius:2px;background:var(--lg)}
 .xb .starts .mini i.t{width:86%}.xb .starts .mini i.h{width:48%;height:10px;background:var(--ink)}.xb .starts .mini i.p{height:26px;background:color-mix(in srgb,var(--xa) 55%,var(--card))}.xb .starts .mini i.q{height:16px;background:var(--xa)}.xb .starts .mini i.n{width:30%;height:18px;background:var(--warn)}.xb .starts .mini i.a{width:70%;height:12px;border-radius:6px;background:var(--ok)}
+.xb .rowhd{display:flex;align-items:center;gap:2px;margin:-4px -6px 8px 0}
+.xb .rowhd b{flex:1;font-size:15px;font-weight:600;color:var(--ink2)}
+.xb .adderhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.xb .adderhd h3{margin:0}
+.xb .picker button[draggable="true"]{cursor:grab}
+.xb .notebox{background:var(--sunk);border-radius:12px;padding:12px 12px 4px;margin-bottom:8px}
+.xb .pick.da::before,.xb .pick.db::after{content:"";position:absolute;left:0;right:0;height:6px;border-radius:3px;background:var(--xa);z-index:5;pointer-events:none}
+.xb .pick.da::before{top:-14px}
+.xb .pick.db::after{bottom:-14px}
+.xb .view.dragging .pick{outline:2px dashed color-mix(in srgb,var(--xa) 40%,transparent);outline-offset:6px;border-radius:6px}
+.xb .view.dragging .pick > *{pointer-events:none}
+/* No height of its own, so the page under the pointer does not jump when a drag starts. */
+.xb .dropnote{position:sticky;top:57px;z-index:49;height:0}
+.xb .dropnote b{display:block;background:var(--xa);color:#fff;font-size:16px;font-weight:600;text-align:center;padding:10px 16px}
+.xb .ptool{position:absolute;top:-24px;right:8px;z-index:6;display:flex;gap:2px;background:var(--ink);border-radius:12px;padding:3px;box-shadow:0 4px 14px rgba(28,25,23,.25)}
+.xb .ptool button,.xb .ptool span{width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--page);display:grid;place-items:center;cursor:pointer;padding:0}
+.xb .ptool span{cursor:grab}
+.xb .ptool button:hover:not(:disabled),.xb .ptool span:hover{background:color-mix(in srgb,var(--page) 20%,transparent)}
+.xb .ptool button:disabled{opacity:.35;cursor:default}
+.xb .ptool svg{width:17px;height:17px}
+.xb .ptool span svg{stroke-width:3.2}
 .xb .confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
 .xb .confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:xb-fall linear forwards}
 @keyframes xb-fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
@@ -237,6 +269,11 @@ const SAY = {
   photo: "An image or a graphic you made", gallery: "Several photos a reader flips through", slider: "Two images under one handle",
   audio: "A clip that plays on the page", video: "YouTube, Vimeo or Google Drive", embed: "TikTok, Instagram, Datawrapper or Canva",
   timeline: "Moments down a line", quiz: "A question the reader answers", map: "Places on a real map", link: "A link out, as a card",
+  divider: "A line between two parts of the page", person: "A face, a name and a few words about one person",
+  chart: "Type your numbers and pick one of five charts", table: "Paste rows from a spreadsheet. A reader sorts by any column", guess: "The reader guesses a number, then sees the answer",
+  flip: "A question on the front, the answer on the back", tap: "One big number on each card, pressed through like a story", cards: "A set of cards the reader narrows by label",
+  more: "A line that opens to show more", views: "Two or three takes on one thing, a button for each",
+  scroll: "A picture stays put while the words scroll past", quizplus: "Several questions and a score at the end", poll: "Readers vote, then see how everyone voted",
 };
 const P = (d) => <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const GLYPH = {
@@ -244,6 +281,11 @@ const GLYPH = {
   photo: P("M3 5h14v10H3zM3 13l4-4 3 3 3-2 4 3M13 8h.01"), gallery: P("M5 6h12v9H5zM3 4h12M5 13l3-3 3 2 2-1 4 3"), slider: P("M3 5h14v10H3zM10 3v14M7 9l-2 1.5L7 12M13 9l2 1.5L13 12"),
   audio: P("M4 8v4M7 5v10M10 7v6M13 4v12M16 8v4"), video: P("M3 5h14v10H3zM8.5 8v4l4-2z"), embed: P("M7 6l-4 4 4 4M13 6l4 4-4 4M11 4l-2 12"),
   timeline: P("M6 3v14M6 6h.01M6 10h.01M6 14h.01M9 6h8M9 10h6M9 14h8"), quiz: P("M7.5 7.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M10 14.5h.01M3 4h14v12H3z"), map: P("M10 17s5-4.5 5-8.5a5 5 0 0 0-10 0C5 12.500 10 17 10 17zM10 8.500h.01"), link: P("M8 12l4-4M7 9l-2 2a2.800 2.800 0 0 0 4 4l2-2M13 11l2-2a2.800 2.800 0 0 0-4-4L9 7"),
+  divider: P("M3 10h14M8 6h4M8 14h4"), person: P("M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c.5-3 3-4.5 6-4.5s5.5 1.5 6 4.5"),
+  chart: P("M4 16V9M8 16V4M12 16v-5M16 16V7M3 17h14"), table: P("M3 4h14v12H3zM3 8h14M3 12h14M8 4v12"), guess: P("M3 10h2M10 10h7M7.5 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"),
+  flip: P("M3 5h8v10H3zM14 7l3 3-3 3M11 10h6"), tap: P("M4 6h9v11H4zM7 3h9v11"), cards: P("M3 4h6v5H3zM11 4h6v5h-6zM3 11h6v5H3zM11 11h6v5h-6z"),
+  more: P("M4 6h12M4 10h12M4 14h7M14 13l1.5 1.5L17 13"), views: P("M3 7h14v9H3zM3 7V4h5v3M8 4h5v3"), scroll: P("M4 4h7v8H4zM14 5h3M14 9h3M14 13h3M7 14v3M5.5 15.5L7 17l1.5-1.5"),
+  quizplus: P("M4 5l1.5 1.5L8 4M4 11l1.5 1.5L8 10M11 5.5h6M11 11.5h6M4 16h13"), poll: P("M3 5h9M3 10h14M3 15h6"),
   grip: P("M7 5h.01M7 10h.01M7 15h.01M13 5h.01M13 10h.01M13 15h.01"), up: P("M10 15V5M5.500 9.500L10 5l4.500 4.500"), down: P("M10 5v10M5.500 10.500L10 15l4.500-4.500"), x: P("M5 5l10 10M15 5L5 15"), plus: P("M10 4v12M4 10h12"), check: P("M4 10.500l4 4 8-9"),
   desk: P("M3 4h14v9H3zM7 16h6M10 13v3"), phone: P("M6.500 2.500h7v15h-7zM9.500 15h1"), out: P("M8 12l7-7M10 5h5v5M13 12v4H4V7h4"),
 };
@@ -293,6 +335,11 @@ function TextEditor({ b, set, sources, onNewSource }) {
   };
   const keys = (e) => { if (!(e.metaKey || e.ctrlKey)) return; const k = e.key.toLowerCase(); if (k === "b") { e.preventDefault(); wrap("**", "**"); } if (k === "i") { e.preventDefault(); wrap("_", "_"); } };
   const pick = (v) => { if (v === "+") onNewSource(); else if (v) wrap("[[" + v + "|", "]]"); };
+  // A note on words: the reader presses the words and a short note opens. Written into the text as {{words|note}}.
+  const [note, setNote] = useState(null);
+  const openNote = () => { const el = ref.current; if (el) setNote({ a: el.selectionStart, z: el.selectionEnd, say: "" }); };
+  const picked = note ? noteSafe((b.text || "").slice(note.a, note.z)) : "";
+  const addNote = () => { const t = b.text || "", say = noteSafe(note.say); if (!picked || !say) return; set({ text: t.slice(0, note.a) + "{{" + picked + "|" + say + "}}" + t.slice(note.z) }); setNote(null); };
   return <>
     <div className="tb">
       <button type="button" className="btn ghost sm" title="Command B" onClick={() => wrap("**", "**")}><b>Bold</b></button>
@@ -302,9 +349,16 @@ function TextEditor({ b, set, sources, onNewSource }) {
         {sources.filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 40)}{s.year ? " " + s.year : ""}</option>)}
         <option value="+">Add a new source</option>
       </select>
+      <button type="button" className="btn ghost sm" onClick={openNote}>Add a note</button>
     </div>
+    {note && <div className="notebox">
+      {picked
+        ? <><F label={"The note a reader sees on \u201c" + picked.slice(0, 40) + (picked.length > 40 ? "\u2026" : "") + "\u201d"} area rows={2} value={note.say} onChange={v => setNote(n => ({ ...n, say: v }))} />
+          <div className="rowb" style={{ marginBottom: 8 }}><button type="button" className="btn sm" disabled={!noteSafe(note.say)} onClick={addNote}>Add the note</button><button type="button" className="btn ghost sm" onClick={() => setNote(null)}>Cancel</button></div></>
+        : <><p className="err">Select the words in your text first, then press Add a note.</p><div className="rowb" style={{ marginBottom: 8 }}><button type="button" className="btn ghost sm" onClick={() => setNote(null)}>Close</button></div></>}
+    </div>}
     <textarea ref={ref} rows={8} value={b.text || ""} onKeyDown={keys} onChange={e => set({ text: e.target.value })} />
-    <p className="tip">Select words, then press Bold, Italic or pick a source. Leave a blank line between paragraphs.</p>
+    <p className="tip">Select words, then press Bold, Italic, Add a note, or pick a source. Leave a blank line between paragraphs.</p>
   </>;
 }
 
@@ -331,7 +385,9 @@ function MapEditor({ b, set }) {
 }
 
 function BlockEditor({ b, set, sources, classId, as, onNewSource }) {
+  const toast = useContext(Toast);
   const SourcePick = ({ k = "source" }) => <label className="f"><span>Source</span><select value={b[k] || ""} onChange={e => set({ [k]: e.target.value })}><option value="">None</option>{sources.filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 50)}</option>)}</select></label>;
+  if (EXTRA_FORMS.includes(b.t)) return <ExtraEditor b={b} set={set} sources={sources} classId={classId} as={as} onNewSource={onNewSource} kit={{ F, Upload, ImageFields, AUD, GLYPH, toast }} />;
   if (b.t === "text") return <TextEditor b={b} set={set} sources={sources} onNewSource={onNewSource} />;
   if (b.t === "heading") return <F label="Heading" value={b.text} onChange={v => set({ text: v })} />;
   if (b.t === "quote") return <><F label="The quote" area value={b.text} onChange={v => set({ text: v })} /><F label="Who said the quote" value={b.who} onChange={v => set({ who: v })} /></>;
@@ -344,7 +400,8 @@ function BlockEditor({ b, set, sources, classId, as, onNewSource }) {
     {b.size === "pair" && <><h3>The second image</h3><ImageFields classId={classId} as={as} url={b.url2} alt={b.alt2} credit={b.credit2} cap={b.cap2} set={set} keys={["url2", "alt2", "credit2", "cap2"]} /></>}
   </>;
   if (b.t === "gallery") { const items = b.items || []; const it = (i, patch) => set({ items: items.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
-    return <>{items.map((x, i) => <div className="item" key={i}><div className="bd" style={{ paddingTop: 12 }}><ImageFields classId={classId} as={as} url={x.url} alt={x.alt} credit={x.credit} cap={x.cap} set={p => it(i, p)} /><button type="button" className="btn ghost sm" onClick={() => set({ items: items.filter((_, k) => k !== i) })}>Remove this photo</button></div></div>)}
+    return <><label className="f"><span>How the photos show</span><select value={b.show === "wall" ? "wall" : "one"} onChange={e => set({ show: e.target.value })}><option value="one">One at a time, with arrows</option><option value="wall">A wall, every photo at once</option></select></label>
+      {items.map((x, i) => <div className="item" key={i}><div className="bd" style={{ paddingTop: 12 }}><ImageFields classId={classId} as={as} url={x.url} alt={x.alt} credit={x.credit} cap={x.cap} set={p => it(i, p)} /><button type="button" className="btn ghost sm" onClick={() => set({ items: items.filter((_, k) => k !== i) })}>Remove this photo</button></div></div>)}
       <button type="button" className="btn ghost" onClick={() => set({ items: [...items, { url: "", alt: "", credit: "", cap: "" }] })}>Add a photo</button></>; }
   if (b.t === "slider") return <>
     <h3>The first image</h3><F label="Label" value={b.labelA} onChange={v => set({ labelA: v })} /><ImageFields classId={classId} as={as} url={b.a} alt={b.aAlt} set={set} keys={["a", "aAlt", "credit", "cap"]} credit={b.credit} noCap />
@@ -369,7 +426,8 @@ function BlockEditor({ b, set, sources, classId, as, onNewSource }) {
   if (b.t === "map") return <MapEditor b={b} set={set} />;
   return null;
 }
-const gist = (b) => String(b.text || b.name || b.title || b.q || b.w || b.cap || b.url || (b.rows || [])[0]?.title || "").replace(/\[\[[^|\]]*\|([^\]]*)\]\]/g, "$1").replace(/\*\*|_/g, "").slice(0, 80);
+const firstOf = (b) => { const x = (b.cards || b.rows || b.tabs || b.steps || b.qs || [])[0] || {}; return x.front || x.title || x.n || x.name || x.q || x.text || ""; };
+const gist = (b) => String(b.text || b.name || b.title || b.q || b.w || b.cap || firstOf(b) || String(b.data || "").split("\n")[0] || b.url || "").replace(/\{\{([^|}]*)\|[^}]*\}\}/g, "$1").replace(/\[\[[^|\]]*\|([^\]]*)\]\]/g, "$1").replace(/\*\*|_/g, "").slice(0, 80);
 
 // Where a checklist line is fixed.
 const FIX = { headline: "outline", summary: "outline", film: "outline", captions: "outline", html: "outline", sources: "sources", academic: "sources", popular: "sources", ai: "check", interview: "check" };
@@ -389,9 +447,11 @@ function Confetti({ run }) {
   return <div className="confetti" key={run} aria-hidden="true">{Array.from({ length: 46 }, (_, i) => <i key={i} style={{ left: ((i * 37) % 100) + "%", background: BITS[i % BITS.length], animationDuration: 1.6 + ((i * 13) % 10) / 6 + "s", animationDelay: ((i * 7) % 10) / 22 + "s", transform: `rotate(${(i * 47) % 360}deg)` }} />)}</div>;
 }
 
-function Picker({ classId, onPick, onClose }) {
-  return <>{onClose && <button type="button" className="addhere thin" onClick={onClose}>{GLYPH.x} Close, back to your blocks</button>}{[...new Set(BLOCKS.map(b => b.group))].map(g => <div key={g}><div className="grp">{g}</div><div className="picker">
-    {BLOCKS.filter(b => b.group === g && (b.t !== "concept" || classId !== "comm3")).map(b => <button type="button" key={b.t} onClick={() => onPick(b.t)}><span className="g">{GLYPH[b.t]}</span><b>{b.name}</b><small>{SAY[b.t]}</small></button>)}
+function Picker({ classId, onPick, onDrag, onDragEnd }) {
+  return <>{GROUPS.map(g => <div key={g}><div className="grp">{g}</div><div className="picker">
+    {BLOCKS.filter(b => b.group === g && (b.t !== "concept" || classId !== "comm3")).map(b => <button type="button" key={b.t} draggable={!!onDrag}
+      onDragStart={e => { e.dataTransfer.setData("text/plain", b.name); e.dataTransfer.effectAllowed = "copyMove"; onDrag({ t: b.t }); }} onDragEnd={onDragEnd}
+      onClick={() => onPick(b.t)}><span className="g">{GLYPH[b.t]}</span><b>{b.name}</b><small>{SAY[b.t]}</small></button>)}
   </div></div>)}</>;
 }
 
@@ -415,6 +475,8 @@ function Builder({ classId, viewer, as }) {
   const [notes, setNotes] = useState([]);
   const [showView, setShowView] = useState(false);
   const [phone, setPhone] = useState(false);
+  // drag: what is being dragged, { t } for a new block off the list or { from } for a block already on the page.
+  // over: where the block would land, { i, where }, i the place in the page's blocks and where "view" or "list".
   const [drag, setDrag] = useState(null), [over, setOver] = useState(null);
   const [party, setParty] = useState(0);
   const was = useRef(null);
@@ -514,6 +576,13 @@ function Builder({ classId, viewer, as }) {
     change(d => ({ ...d, pages: d.pages.map(p => (p.id === cur.id ? { ...p, orderAt: now(), blocks: [...p.blocks, ...made] } : p)) }));
     setFresh(made[0].id); setSel(made[0].id); toast(st.name + " laid out");
   };
+  // Set a moment after the drag starts: a page that redraws inside dragstart can cancel the drag.
+  const startDrag = (d) => setTimeout(() => setDrag(d), 0);
+  const endDrag = () => { setDrag(null); setOver(null); };
+  const hover = (i, where) => setOver(o => (o && o.i === i && o.where === where ? o : { i, where }));
+  const place = (i) => { const d = drag; endDrag(); if (!d || !cur || locked) return; const to = Math.max(0, Math.min(cur.blocks.length, i)); if (d.t) addBlock(d.t, to); else reorder(d.from, to); };
+  // The place on the page under the pointer: before the first block whose middle is below the pointer, or the end.
+  const spot = (y) => { for (let k = 0; k < cur.blocks.length; k++) { const el = view.current?.querySelector('[data-b="' + cur.blocks[k].id + '"]'); if (!el) continue; const r = el.getBoundingClientRect(); if (y < r.top + r.height / 2) return k; } return cur.blocks.length; };
   const reorder = (from, to) => { if (from === to || from == null || to == null) return; const bs = [...cur.blocks]; const [m] = bs.splice(from, 1); bs.splice(to > from ? to - 1 : to, 0, m); pagePatch(cur.id, { blocks: bs, orderAt: now() }); };
   const moveBlock = (i, d) => { const bs = [...cur.blocks]; const j = i + d; if (j < 0 || j >= bs.length) return; [bs[i], bs[j]] = [bs[j], bs[i]]; pagePatch(cur.id, { blocks: bs, orderAt: now() }); };
   const dropBlock = (i) => { const b = cur.blocks[i], pid = cur.id; change(d => ({ ...d, gone: { ...(d.gone || {}), [b.id]: now() }, pages: d.pages.map(p => (p.id === pid ? { ...p, orderAt: now(), blocks: p.blocks.filter(x => x.id !== b.id) } : p)) })); toast(blockName(b.t) + " removed", () => change(d => ({ ...d, pages: d.pages.map(p => (p.id === pid ? { ...p, orderAt: now() + 1, blocks: [...p.blocks.slice(0, i), { ...b, at: now() + 1 }, ...p.blocks.slice(i)] } : p)) }))); };
@@ -531,7 +600,19 @@ function Builder({ classId, viewer, as }) {
   const at = STEPS.findIndex(s => s[0] === step);
   const goStep = (id) => { setStep(id); setAdding(null); if (pane.current) pane.current.scrollTo({ top: 0 }); };
   const previewUrl = `${window.location.origin}${exhibitHref(doc)}?preview=${doc.preview}`;
-  const around = (b, node) => <div data-b={b.id} className={"pick" + (sel === b.id ? " on" : "")} onClick={() => { if (!full) return; setFresh(""); setSel(b.id); setStep("build"); setShowView(false); }}>{node || <div className="ghostb">{blockName(b.t)}, beside the text below</div>}</div>;
+  const around = (b, node) => {
+    const k = cur ? cur.blocks.findIndex(x => x.id === b.id) : -1, n = cur ? cur.blocks.length : 0;
+    const mark = drag && over?.where === "view" && k >= 0 ? (over.i === k ? " da" : over.i === n && k === n - 1 ? " db" : "") : "";
+    return <div data-b={b.id} className={"pick" + (sel === b.id ? " on" : "") + mark} onClick={() => { if (!full) return; setFresh(""); setSel(b.id); setStep("build"); setAdding(null); setShowView(false); }}>
+      {sel === b.id && step === "build" && k >= 0 && !locked && !drag && <div className="ptool" onClick={e => e.stopPropagation()}>
+        <span draggable title="Drag to move" onDragStart={e => { e.dataTransfer.setData("text/plain", blockName(b.t)); e.dataTransfer.effectAllowed = "copyMove"; const el = e.currentTarget.closest(".pick"); if (el) e.dataTransfer.setDragImage(el, 24, 24); startDrag({ from: k }); }} onDragEnd={endDrag}>{GLYPH.grip}</span>
+        <button type="button" aria-label="Move up" disabled={k === 0} onClick={() => moveBlock(k, -1)}>{GLYPH.up}</button>
+        <button type="button" aria-label="Move down" disabled={k === n - 1} onClick={() => moveBlock(k, 1)}>{GLYPH.down}</button>
+        <button type="button" aria-label="Remove" onClick={() => dropBlock(k)}>{GLYPH.x}</button>
+      </div>}
+      {node || <div className="ghostb">{blockName(b.t)}, beside the text below</div>}
+    </div>;
+  };
   const fix = (l) => goStep(FIX[l.id] || (exhibit ? "build" : "outline"));
 
   return <Toast.Provider value={toast}><div className={"xb" + (!full ? " pre" : showView ? " show-view" : "")} style={skin}>
@@ -600,25 +681,29 @@ function Builder({ classId, viewer, as }) {
 
         {step === "build" && exhibit && cur && <>
           <div className="ptabs">{pages.map((p, i) => <button type="button" key={p.id} aria-current={i === page} onClick={() => { setPage(i); setSel(""); setAdding(null); }}>{p.name || "Page " + (i + 1)}</button>)}</div>
-          {cur.plan && <p className="say">Your plan for this page: {cur.plan}</p>}
-          {cur.blocks.map((b, i) => <div key={b.id}>
-            {adding === i && <div style={{ marginBottom: 12 }}><Picker classId={classId} onPick={t => addBlock(t, i)} onClose={() => setAdding(null)} /></div>}
-            <div className={"item" + (sel === b.id ? " on" : "") + (drag === i ? " drag" : "") + (over === i && drag !== i ? " over" : "") + (fresh === b.id ? " new" : "")}
-              onDragOver={e => { if (drag != null) { e.preventDefault(); setOver(i); } }} onDrop={e => { e.preventDefault(); reorder(drag, i); setDrag(null); setOver(null); }}>
-              <div className="hd" draggable onDragStart={e => { setDrag(i); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { setDrag(null); setOver(null); }} onClick={() => { setFresh(""); setSel(sel === b.id ? "" : b.id); }}>
+          {adding != null || cur.blocks.length === 0 ? <>
+            <div className="adderhd"><h3>Add a block</h3>{cur.blocks.length > 0 && <button type="button" className="btn ghost sm" onClick={() => setAdding(null)}>Back to your page</button>}</div>
+            <p className="say">Drag a block onto the page on the right and let go where the block belongs. Or press a block to add the block {adding != null && adding < cur.blocks.length ? "below the one you picked" : "at the end of the page"}.</p>
+            <Picker classId={classId} onPick={t => addBlock(t, adding == null ? undefined : adding)} onDrag={startDrag} onDragEnd={endDrag} />
+            <h3>{cur.blocks.length ? "Or add a layout" : "Or start from a layout"}</h3>
+            <div className="starts">{STARTS.map(st => <button type="button" key={st.name} onClick={() => startPage(st)}><b>{st.name}</b><span className="mini">{st.blocks.map((t, k) => <i key={k} className={MINI[t] || "t"} />)}</span></button>)}</div>
+          </> : <>
+            <button type="button" className="addhere" style={{ marginTop: 0 }} disabled={locked} onClick={() => { setAdding(cur.blocks.length); pane.current?.scrollTo({ top: 0 }); }}>{GLYPH.plus} Add a block</button>
+            <h3 style={{ marginTop: 24 }}>On this page</h3>
+            {cur.plan && <p className="say">Your plan for this page: {cur.plan}</p>}
+            {cur.blocks.map((b, i) => <div key={b.id}
+              className={"item" + (sel === b.id ? " on" : "") + (drag?.from === i ? " drag" : "") + (drag && over?.where === "list" && over.i === i && drag.from !== i ? " over" : "") + (fresh === b.id ? " new" : "")}
+              onDragOver={e => { if (drag) { e.preventDefault(); hover(i, "list"); } }} onDrop={e => { e.preventDefault(); place(i); }}>
+              <div className="hd" draggable onDragStart={e => { e.dataTransfer.setData("text/plain", blockName(b.t)); e.dataTransfer.effectAllowed = "copyMove"; startDrag({ from: i }); }} onDragEnd={endDrag} onClick={() => { setFresh(""); setSel(sel === b.id ? "" : b.id); }}>
                 <span className="grab" title="Drag to move">{GLYPH.grip}</span><span className="gl">{GLYPH[b.t]}</span><b>{blockName(b.t)}</b><span>{gist(b)}</span>
                 <button type="button" className="ic" aria-label="Move up" disabled={i === 0} onClick={e => { e.stopPropagation(); moveBlock(i, -1); }}>{GLYPH.up}</button>
                 <button type="button" className="ic" aria-label="Move down" disabled={i === cur.blocks.length - 1} onClick={e => { e.stopPropagation(); moveBlock(i, 1); }}>{GLYPH.down}</button>
                 <button type="button" className="ic" aria-label="Remove" onClick={e => { e.stopPropagation(); dropBlock(i); }}>{GLYPH.x}</button></div>
               {sel === b.id && <div className="bd"><BlockEditor b={b} set={p => blockPatch(cur.id, b.id, p)} sources={sources} classId={classId} as={as} onNewSource={() => { goStep("sources"); addSource(); }} />
-                <button type="button" className="addhere thin" style={{ marginTop: 12, marginBottom: 0 }} onClick={() => setAdding(adding === i + 1 ? null : i + 1)}>{GLYPH.plus} Add a block below</button></div>}
-            </div>
-          </div>)}
-          {adding === cur.blocks.length || cur.blocks.length === 0
-            ? <>{cur.blocks.length > 0 && <button type="button" className="addhere thin" onClick={() => setAdding(null)}>{GLYPH.x} Close, back to your blocks</button>}
-              <><h3>{cur.blocks.length ? "Add a layout" : "Start from a layout"}</h3><div className="starts">{STARTS.map(st => <button type="button" key={st.name} onClick={() => startPage(st)}><b>{st.name}</b><span className="mini">{st.blocks.map((t, k) => <i key={k} className={MINI[t] || "t"} />)}</span></button>)}</div></>
-              <h3>Or add one block</h3><Picker classId={classId} onPick={t => addBlock(t)} /></>
-            : <button type="button" className="addhere" onClick={() => { setAdding(cur.blocks.length); setTimeout(() => pane.current?.scrollTo({ top: pane.current.scrollHeight, behavior: "smooth" }), 50); }}>{GLYPH.plus} Add a block</button>}
+                <button type="button" className="addhere thin" style={{ marginTop: 12, marginBottom: 0 }} onClick={() => { setAdding(i + 1); pane.current?.scrollTo({ top: 0 }); }}>{GLYPH.plus} Add a block below</button></div>}
+            </div>)}
+            <p className="tip">Press a block to fill the block in. Drag a block by its dots to move the block, here or on the page.</p>
+          </>}
         </>}
 
         {step === "sources" && <>
@@ -674,11 +759,14 @@ function Builder({ classId, viewer, as }) {
       <Confetti run={party} />
       <div className="toasts" aria-live="polite">{toasts.map(t => <div className={"toast" + (t.back ? " undo" : "")} key={t.id}>{!t.back && <span className="tk">{GLYPH.check}</span>}{t.say}{t.back && <button type="button" className="btn sm" onClick={() => { t.back(); setToasts(x => x.filter(y => y.id !== t.id)); }}>Undo</button>}</div>)}</div>
     </div>
-    <div className="view" ref={view}>
+    <div className={"view" + (drag ? " dragging" : "")} ref={view}
+      onDragOver={e => { if (!drag || step !== "build" || !cur) return; e.preventDefault(); e.dataTransfer.dropEffect = drag.t ? "copy" : "move"; hover(spot(e.clientY), "view"); }}
+      onDrop={e => { if (!drag || step !== "build" || !cur) return; e.preventDefault(); place(spot(e.clientY)); }}>
       <div className="viewbar">
         <div className="seg"><button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>{GLYPH.desk} Laptop</button><button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>{GLYPH.phone} Phone</button></div>
         <div><a href={`/${classId}/exhibits/sample`} target="_blank" rel="noopener">The sample</a><a href={previewUrl} target="_blank" rel="noopener">{GLYPH.out} Open as a reader</a></div>
       </div>
+      {drag && <div className="dropnote"><b>{cur && cur.blocks.length ? "Let go where the block belongs. The line shows the place." : "Let go anywhere on the page."}</b></div>}
       <div className={"stage" + (phone ? " phone" : "")}><Reader doc={{ ...doc, term: "" }} page={page} onPage={(i) => { setPage(i); setSel(""); }} around={around} scrollEl={view} narrow={phone} still /></div>
       <button type="button" className="btn flip flipback" onClick={() => setShowView(false)}>Back to building</button>
     </div>

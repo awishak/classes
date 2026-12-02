@@ -99,7 +99,58 @@ export const BLOCKS = [
   { t: "quiz", name: "Quiz", group: "Interactive" },
   { t: "map", name: "Map", group: "Interactive" },
   { t: "link", name: "Link card", group: "Interactive" },
+  // Andrew, 2026-12-02, after reading what 73 students said they like about
+  // the sites they named: "add more", "let's do them all today", and each one
+  // counts toward COMM 118's ten. Names: Expanders and Sortable table are his.
+  { t: "divider", name: "Divider", group: "Words" },
+  { t: "person", name: "Person card", group: "Words" },
+  { t: "chart", name: "Chart", group: "Numbers" },
+  { t: "table", name: "Sortable table", group: "Numbers" },
+  { t: "guess", name: "Guess first", group: "Numbers" },
+  { t: "flip", name: "Flip cards", group: "Cards" },
+  { t: "tap", name: "Story cards", group: "Cards" },
+  { t: "cards", name: "Filter cards", group: "Cards" },
+  { t: "more", name: "Expanders", group: "Cards" },
+  { t: "views", name: "Views", group: "Cards" },
+  { t: "scroll", name: "Scroll story", group: "Pictures" },
+  { t: "quizplus", name: "Scored quiz", group: "Interactive" },
+  { t: "poll", name: "Poll", group: "Interactive" },
 ];
+// The order the groups are shown in on the block list.
+export const GROUPS = ["Words", "Pictures", "Sound and video", "Numbers", "Cards", "Interactive"];
+// The five charts. "can we give them like 5 diff chart options?"
+export const CHARTS = [
+  { id: "bar", name: "Bars" },
+  { id: "column", name: "Columns" },
+  { id: "line", name: "Line" },
+  { id: "donut", name: "Donut" },
+  { id: "parts", name: "One bar in parts" },
+];
+export const MAX_CARDS = 12;
+
+/** A number off what a student typed: "$1,200", "45%", "3.5 million" give 1200, 45, 3.5. NaN when there is none. */
+export const numOf = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d*\.?\d+/); return m ? parseFloat(m[0]) : NaN; };
+// A line of a chart or a table, cut on tabs when the line has one (a paste from a spreadsheet), on commas otherwise.
+const cut = (line) => (line.includes("\t") ? line.split("\t") : line.split(",")).map(c => c.trim());
+/** A chart's rows off its box, a line a row, "Label, number": [{ label, value }], rows with no number left out. */
+export function chartRows(data) {
+  return String(data || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const cells = cut(l);
+    // "Smith, Jordan, 12" keeps its commas in the label: the number is the last cell.
+    const value = numOf(cells[cells.length - 1]);
+    return { label: cells.length > 1 ? cells.slice(0, -1).join(", ") : "", value };
+  }).filter(r => r.label && Number.isFinite(r.value)).slice(0, 24);
+}
+/** A table off its box: the first line is the headings. { head: [], rows: [[]] }, every row as wide as the headings. */
+export function tableOf(data) {
+  const lines = String(data || "").split("\n").map(l => l.replace(/\s+$/, "")).filter(l => l.trim());
+  if (!lines.length) return { head: [], rows: [] };
+  const all = lines.slice(0, 201).map(cut);
+  const head = all[0];
+  return { head, rows: all.slice(1).map(r => head.map((_, i) => r[i] ?? "")) };
+}
+/** The labels on a filter card, off its comma list. */
+export const tagsOf = (s) => [...new Set(String(s || "").split(",").map(t => t.trim()).filter(Boolean))];
 export const blockName = (t) => (BLOCKS.find(b => b.t === t) || {}).name || t;
 
 let seq = 0;
@@ -122,6 +173,19 @@ export function newBlock(t, now = Date.now()) {
   if (t === "quiz") return { ...base, q: "", options: ["", ""], right: 0, ans: "" };
   if (t === "map") return { ...base, pins: [], cap: "" };
   if (t === "link") return { ...base, url: "", title: "", sub: "" };
+  if (t === "divider") return base;
+  if (t === "person") return { ...base, url: "", alt: "", credit: "", name: "", role: "", text: "", audio: "" };
+  if (t === "chart") return { ...base, kind: "bar", title: "", data: "", pre: "", post: "", source: "" };
+  if (t === "table") return { ...base, title: "", data: "", source: "" };
+  if (t === "guess") return { ...base, q: "", min: "0", max: "100", real: "", pre: "", post: "", ans: "", source: "" };
+  if (t === "flip") return { ...base, pics: false, auto: false, cards: [{ front: "", back: "", url: "", alt: "", credit: "" }, { front: "", back: "", url: "", alt: "", credit: "" }] };
+  if (t === "tap") return { ...base, cards: [{ n: "", text: "", source: "" }, { n: "", text: "", source: "" }] };
+  if (t === "cards") return { ...base, cards: [{ title: "", text: "", tags: "" }, { title: "", text: "", tags: "" }] };
+  if (t === "more") return { ...base, rows: [{ title: "", text: "" }] };
+  if (t === "views") return { ...base, tabs: [{ name: "", text: "", url: "", alt: "", credit: "" }, { name: "", text: "", url: "", alt: "", credit: "" }] };
+  if (t === "scroll") return { ...base, steps: [{ url: "", alt: "", credit: "", text: "" }, { url: "", alt: "", credit: "", text: "" }] };
+  if (t === "quizplus") return { ...base, qs: [{ q: "", options: ["", ""], right: 0, ans: "" }] };
+  if (t === "poll") return { ...base, q: "", options: ["", ""] };
   return base;
 }
 export const newPage = (name = "", now = Date.now()) => ({ id: newId("p"), name, plan: "", at: now, orderAt: now, blocks: [] });
@@ -143,13 +207,24 @@ export function emptyDoc({ id, cls, makers, names }, now = Date.now()) {
 // ─── words ───
 
 export const words = (s) => (String(s || "").trim().match(/\S+/g) || []).length;
-// A text block's words without its marks: **bold**, _italic_, [[source|words]].
-export const plain = (s) => String(s || "").replace(/\[\[[^|\]]*\|([^\]]*)\]\]/g, "$1").replace(/\*\*|__?/g, "");
+// A text block's words without its marks: **bold**, _italic_, [[source|words]], {{words|note}}.
+export const plain = (s) => String(s || "").replace(/\[\[[^|\]]*\|([^\]]*)\]\]/g, "$1").replace(/\{\{([^|}]*)\|[^}]*\}\}/g, "$1").replace(/\*\*|__?/g, "");
+// A note on a word is written into the text as {{words|note}}, so neither half may hold a bar or a brace.
+export const noteSafe = (s) => String(s || "").replace(/[|{}]/g, " ").replace(/\s+/g, " ").trim();
 const blockWords = (b) => {
   if (b.t === "text" || b.t === "heading") return words(plain(b.text));
   if (b.t === "quote") return words(b.text);
   if (b.t === "concept") return words(b.def);
   if (b.t === "timeline") return (b.rows || []).reduce((n, r) => n + words(r.title) + words(r.text), 0);
+  const sum = (list, ...keys) => (list || []).reduce((n, x) => n + keys.reduce((m, k) => m + words(plain(x[k])), 0), 0);
+  if (b.t === "person") return words(b.text);
+  if (b.t === "guess") return words(b.q) + words(b.ans);
+  if (b.t === "flip") return sum(b.cards, "front", "back");
+  if (b.t === "tap") return sum(b.cards, "text");
+  if (b.t === "cards") return sum(b.cards, "title", "text");
+  if (b.t === "more") return sum(b.rows, "title", "text");
+  if (b.t === "views") return sum(b.tabs, "text");
+  if (b.t === "scroll") return sum(b.steps, "text");
   return 0;
 };
 export const allBlocks = (doc) => (doc?.pages || []).flatMap(p => p.blocks || []);
@@ -199,10 +274,30 @@ export function pictures(doc) {
     if (b.t === "photo" && hasImg(b.url)) { out.push({ where: p.name, url: b.url, alt: b.alt, credit: b.credit }); if (b.size === "pair" && hasImg(b.url2)) out.push({ where: p.name, url: b.url2, alt: b.alt2, credit: b.credit2 }); }
     if (b.t === "gallery") for (const it of b.items || []) if (hasImg(it.url)) out.push({ where: p.name, ...it });
     if (b.t === "slider") { if (hasImg(b.a)) out.push({ where: p.name, url: b.a, alt: b.aAlt, credit: b.credit }); if (hasImg(b.b)) out.push({ where: p.name, url: b.b, alt: b.bAlt, credit: b.credit }); }
+    // The new blocks' pictures: a person's photo, a scroll story's steps, a view's picture, and a flip card's when its pictures are on.
+    if (b.t === "person" && hasImg(b.url)) out.push({ where: p.name, url: b.url, alt: b.alt, credit: b.credit });
+    const inside = b.t === "scroll" ? b.steps : b.t === "views" ? b.tabs : b.t === "flip" && b.pics ? b.cards : null;
+    for (const it of inside || []) if (hasImg(it.url)) out.push({ where: p.name, url: it.url, alt: it.alt, credit: it.credit });
   }
   return out;
 }
-/** COMM 118's ten: every image, and one each for a video, a post or chart, a timeline, a map and a quiz. */
+/** Whether one of the blocks added on 2026-12-02 holds enough to show. "Does each new block count as one?" "yeah". A divider and a person card are not interactive, so neither counts. */
+export function blockFilled(b) {
+  const any = (list, k) => (list || []).some(x => String(x[k] || "").trim());
+  if (b.t === "chart") return chartRows(b.data).length > 0;
+  if (b.t === "table") return tableOf(b.data).rows.length > 0;
+  if (b.t === "guess") return !!String(b.q || "").trim() && Number.isFinite(numOf(b.real));
+  if (b.t === "flip") return any(b.cards, "front");
+  if (b.t === "tap") return any(b.cards, "text") || any(b.cards, "n");
+  if (b.t === "cards") return any(b.cards, "title");
+  if (b.t === "more") return any(b.rows, "title");
+  if (b.t === "views") return any(b.tabs, "name");
+  if (b.t === "scroll") return (b.steps || []).some(x => safeUrl(x.url));
+  if (b.t === "quizplus") return any(b.qs, "q");
+  if (b.t === "poll") return !!String(b.q || "").trim();
+  return false;
+}
+/** COMM 118's ten: every image, and one each for a video, a post or chart, a timeline, a map, a quiz, and each filled block of blockFilled. */
 export function visualCount(doc) {
   let n = pictures(doc).filter(p => p.where !== "Cover").length + (doc?.cover?.url ? 1 : 0);
   for (const b of allBlocks(doc)) {
@@ -211,6 +306,7 @@ export function visualCount(doc) {
     if (b.t === "timeline" && (b.rows || []).some(r => r.title || r.text)) n++;
     if (b.t === "map" && (b.pins || []).length) n++;
     if (b.t === "quiz" && b.q) n++;
+    if (blockFilled(b)) n++;
   }
   return n;
 }

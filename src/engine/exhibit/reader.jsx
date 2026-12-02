@@ -15,6 +15,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeUrl, videoOf, embedOf, citeOf } from "./model.js";
+import { Extra, Wall, isExtra, MORE_CSS } from "./blocks.jsx";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap";
 export function useExhibitFonts() {
@@ -380,7 +381,7 @@ const Icon = {
 // A text block's marks, drawn: **bold**, _italic_, [[source id|words]]. A blank line starts a paragraph.
 function inline(text, onSource, open, key = "") {
   const out = []; let rest = String(text || ""), i = 0;
-  const re = /\*\*([^*]+)\*\*|_([^_]+)_|\[\[([^|\]]+)\|([^\]]+)\]\]/;
+  const re = /\*\*([^*]+)\*\*|_([^_]+)_|\[\[([^|\]]+)\|([^\]]+)\]\]|\{\{([^|}]+)\|([^}]*)\}\}/;
   while (rest) {
     const m = re.exec(rest);
     if (!m) { out.push(rest); break; }
@@ -388,14 +389,17 @@ function inline(text, onSource, open, key = "") {
     const k = key + (i++);
     if (m[1] != null) out.push(<b key={k}>{inline(m[1], onSource, open, k)}</b>);
     else if (m[2] != null) out.push(<i key={k}>{inline(m[2], onSource, open, k)}</i>);
-    else out.push(<SourceLink key={k} id={m[3]} onSource={onSource} open={open}>{m[4]}</SourceLink>);
+    else if (m[5] != null) out.push(onSource && m[6].trim() ? <SourceLink key={k} id={NOTE + m[6].trim()} note onSource={onSource} open={open}>{m[5]}</SourceLink> : m[5]);
+    else out.push(onSource ? <SourceLink key={k} id={m[3]} onSource={onSource} open={open}>{m[4]}</SourceLink> : m[4]);
     rest = rest.slice(m.index + m[0].length);
   }
   return out;
 }
-function SourceLink({ id, onSource, open, children }) {
+// A pop-up that holds a note carries the note itself as its id, behind this mark.
+const NOTE = "note:";
+function SourceLink({ id, onSource, open, children, note }) {
   const go = (e) => { e.stopPropagation(); onSource(id, e.currentTarget); };
-  return <span role="button" tabIndex={0} className="src" aria-expanded={open === id} onClick={go} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } }}>{children}</span>;
+  return <span role="button" tabIndex={0} className={"src" + (note ? " nt" : "")} aria-expanded={open === id} onClick={go} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } }}>{children}</span>;
 }
 const paras = (text) => String(text || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 
@@ -551,9 +555,13 @@ function Frame({ kind }) { return <div className="empty">{kind}</div>; }
 const BLANK = { text: "Text, nothing written yet", heading: "Heading, nothing written yet", quote: "Big quote, nothing written yet", number: "Big number, nothing written yet", concept: "Concept, nothing written yet", timeline: "Timeline, nothing written yet" };
 
 /** One block. `first` gives the opening text block its drop capital. */
-export function Block({ b, first, sources, onSource, open, wrap, still }) {
+export function Block({ b, first, sources, onSource, open, wrap, still, ctx }) {
   const sl = (id, label) => (id && sources.some(s => s.id === id) ? <SourceLink id={id} onSource={onSource} open={open}>{label}</SourceLink> : null);
   const nameOf = (id) => { const s = sources.find(x => x.id === id); return s ? [s.author, s.year].filter(Boolean).join(", ") || s.title || "Source" : ""; };
+  const zoom = useContext(Zoom);
+  // What blocks.jsx is handed, so that file imports nothing from this one.
+  const kit = { still, ctx, zoom, src: srcUrl, Fig, AudioClip, Icon, sl: (id) => sl(id, nameOf(id)), rich: (text) => paras(text).map((p, i) => <p key={i}>{inline(p, onSource, open)}</p>) };
+  if (isExtra(b.t)) return <Extra b={b} x={kit} />;
   // In the builder an empty block still shows where the block sits.
   const bare = { text: !String(b.text || "").trim(), heading: !String(b.text || "").trim(), quote: !String(b.text || "").trim(), number: !b.n && !b.w, concept: !b.name && !b.def, timeline: !(b.rows || []).some(r => r.when || r.title || r.text) }[b.t];
   if (bare) return still ? <div className="blk col"><Frame kind={BLANK[b.t]} /></div> : null;
@@ -576,7 +584,7 @@ export function Block({ b, first, sources, onSource, open, wrap, still }) {
   if (b.t === "embed") { const v = embedOf(b.url); return <figure className={"blk " + (v?.shape === "chart" ? "wide" : "col")}>{v ? <div className={"embed " + v.shape}><iframe src={v.src} title={b.title || v.kind} loading="lazy" allowFullScreen /></div> : <Frame kind="Post or chart" />}{b.title && <figcaption>{b.title}</figcaption>}</figure>; }
   if (b.t === "link") { const u = safeUrl(b.url); return <div className="blk col">{u ? <a className="card" href={u} target="_blank" rel="noopener noreferrer"><span className="dot">{Icon.out()}</span><span><b>{b.title || u}</b><span className="sub">{b.sub || u.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</span></span>{Icon.r()}</a> : <Frame kind="Link card" />}</div>; }
   if (b.t === "timeline") return <div className="blk col tl">{(b.rows || []).filter(r => r.when || r.title || r.text).map((r, i) => <div className="row" key={i}><div className="t">{r.when}</div><div className="ln" /><div className="d"><b>{r.title}</b><span>{r.text}</span></div></div>)}</div>;
-  if (b.t === "gallery") return <figure className="blk wide gal"><Gallery b={b} /></figure>;
+  if (b.t === "gallery") return b.show === "wall" ? <div className="blk wide"><Wall b={b} x={kit} /></div> : <figure className="blk wide gal"><Gallery b={b} /></figure>;
   if (b.t === "slider") return <figure className="blk wide"><Slider b={b} /></figure>;
   if (b.t === "quiz") return <div className="blk col">{b.q ? <Quiz b={b} /> : <Frame kind="Quiz" />}</div>;
   if (b.t === "map") return <figure className="blk wide"><MapBlock b={b} /></figure>;
@@ -637,6 +645,7 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
   const cur = Math.min(page ?? own, Math.max(0, pages.length - 1));
   const sources = doc.sources || [];
   const exhibit = doc.way === "exhibit" || !doc.way;
+  const ctx = useMemo(() => ({ id: doc.id, cls: doc.cls, scrollEl }), [doc.id, doc.cls, scrollEl]);
 
   useEffect(() => {
     if (!root.current || typeof ResizeObserver !== "function") return;
@@ -682,7 +691,7 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
       const wrap = b.t === "text" && prev && prev.t === "photo" && prev.size === "wrap" ? prev : null;
       if (b.t === "photo" && b.size === "wrap" && blocks[k + 1]?.t === "text") { if (around) out.push(<div key={b.id}>{around(b, null)}</div>); return; }
       const lone = b.t === "photo" && b.size === "wrap" ? { ...b, size: "col" } : b;
-      const node = <Block b={lone} first={b.t === "text" && firstText} sources={sources} onSource={onSource} open={pop?.id} wrap={wrap} still={still} />;
+      const node = <Block b={lone} first={b.t === "text" && firstText} sources={sources} onSource={onSource} open={pop?.id} wrap={wrap} still={still} ctx={ctx} />;
       if (b.t === "text") firstText = false;
       const held = around ? around(b, node) : node;
       out.push(<Rise key={b.id} still={still} className={b.t === "quote" ? "" : "gut"}>{held}</Rise>);
@@ -700,11 +709,12 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
   </div><i className="prog" ref={prog} /></nav> : null;
   const firstPic = (p) => { for (const b of p?.blocks || []) { const u = b.t === "photo" ? b.url : b.t === "gallery" ? (b.items || [])[0]?.url : ""; if (srcUrl(u)) return srcUrl(u); } return ""; };
   const nextPic = !scroll && pages[cur + 1] ? firstPic(pages[cur + 1]) : "";
-  const s = pop ? sources.find(x => x.id === pop.id) : null;
+  const noted = pop && String(pop.id).startsWith(NOTE) ? String(pop.id).slice(NOTE.length) : "";
+  const s = pop && !noted ? sources.find(x => x.id === pop.id) : null;
   const cite = s ? citeOf(s) : null;
 
   return <Zoom.Provider value={still ? null : setBig}><div className={"xr" + (narrow || small ? " narrow" : "")} data-pal={doc.pal} data-type={doc.type} ref={root}>
-    <style>{CSS}</style>
+    <style>{CSS}</style><style>{MORE_CSS}</style>
     {doc.sample && <p className="samp" role="note">This is a sample structure, but the text was written by AI.</p>}
     {!exhibit ? <>
       <Cover doc={doc} />
@@ -727,6 +737,10 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
       <p className="cite">{cite.lead} <i>{cite.outlet}</i></p>
       {s.note && <p className="note"><b>Why the makers used the source</b>{s.note}</p>}
       {safeUrl(s.url) && <a href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer">Open the source</a>}
+    </div>}
+    {noted && <div className="pop note2" role="dialog" aria-label="Note" style={{ left: pop.left, top: pop.top }}>
+      <div className="lab">Note</div>
+      <p className="cite">{noted}</p>
     </div>}
     {big && <div className="lb" role="dialog" aria-label="Photo" onClick={() => setBig(null)}>
       <img src={srcUrl(big.url)} alt={big.alt || ""} />

@@ -223,14 +223,15 @@ const RULES = [
   ]],
   ["The look", [
     "A student picks one of three type styles, one of five light palettes, and pages or one scroll. Nothing else about the design can be changed.",
-    "An exhibit has up to six pages. Text takes bold, italic and source links.",
+    "An exhibit has up to six pages. Text takes bold, italic, source links, and a note on any words that opens when a reader presses them.",
+    "Blocks are added from a list: dragged onto the page, or pressed. Since December 2 the list also holds a divider, a person card, a chart, a sortable table, guess first, flip cards, story cards, filter cards, expanders, views, a scroll story, a scored quiz and a poll. A gallery can show as a wall.",
     "A link inside a paragraph is always a source. A reader who clicks the words sees the citation, the student's note on why the source was used, and a link out.",
     "Photos come in four placements: column width, full width, two side by side, and beside the text below. Every image asks for a description and a credit.",
   ]],
   ["The checklist", [
     "COMM 3: a headline, a summary, the AI line, 5 sources with at least 2 academic, an audio clip, an interview, and images or video.",
     "COMM 118: a headline, a summary, the AI line, 5 academic and 5 popular press sources, 3 concepts, an audio clip, and 10 images, graphics, videos or interactive things.",
-    "Toward the ten, every image counts, so a gallery of four is four. A video, a post or chart, a timeline, a map and a quiz count one each. Audio does not count.",
+    "Toward the ten, every image counts, so a gallery of four is four. A video, a post or chart, a timeline, a map and a quiz count one each. So does each chart, table, guess first, set of cards, expanders, views, scroll story, scored quiz and poll once something is in the block. A divider, a person card and audio do not count.",
     "Every image needs a description and a credit, and every audio clip needs a transcript. A linked film needs captions.",
     "The checklist never blocks anything. It shows the student, and the review page, what is still missing.",
   ]],
@@ -245,7 +246,7 @@ const RULES = [
     "Each project is one file in the private instructor bucket, read and written only by the server.",
     "Images, audio and HTML files go to the public notes bucket under exhibits. A photo is shrunk in the browser before upload. The cap is 50 MB a file.",
     "A student's HTML file runs inside a sandboxed frame with no access to the site's sign-in.",
-    "Poll and quiz answers are not saved anywhere.",
+    "A poll keeps a count for each answer, in one file beside the project. No names and no addresses are kept, and a browser remembers the reader's pick. The makers can clear a poll's votes. Quiz and guess answers are not saved anywhere.",
   ]],
 ];
 /** How every rule of the builder works, for the instructor. */

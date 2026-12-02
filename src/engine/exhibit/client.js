@@ -55,3 +55,5 @@ export async function upload(classId, file, { as, onProgress = () => {} } = {}) 
   });
   return { url: out.publicUrl, name: file.name, kind };
 }
+/** A maker puts one of their polls back at no votes. */
+export const clearVotes = (classId, block, as) => call("POST", { class: classId }, { op: "votesGone", block, as });

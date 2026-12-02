@@ -336,3 +336,67 @@ against the live store.
   `filmParts` in `model.js`; the checklist counts the film with any one and
   asks for captions only on a link; the reader shows film, audio, then words.
   The builder's film section was seen as a picture; the reader's was not.
+
+
+## 2 December 2026: thirteen more blocks, and blocks dragged onto the page
+
+Andrew had every COMM 3 and COMM 118 student name three sites they like and say
+why (the Final project preferences sheet). He asked for blocks "pulled from what
+they said they liked about these sites", the same set in both classes, and
+picked from sixteen on a page of working samples. His answers are quoted in the
+headers of blocks.jsx, forms.jsx and builder.jsx.
+
+**Files.** blocks.jsx draws the new blocks for a reader. forms.jsx holds their
+forms. Neither imports reader.jsx or builder.jsx: each is handed a kit of the
+pieces it needs, so there is no circle of imports. model.js holds their
+defaults, word counts, pictures and whether each counts toward the ten.
+
+**The blocks.** Divider, Person card, Chart (bars, columns, line, donut, one bar
+in parts), Sortable table, Guess first, Flip cards (round pictures and turning
+on scroll are switches), Story cards (every card asks for a source), Filter
+cards, Expanders (his name), Views, Scroll story, Scored quiz, Poll. The photo
+gallery can show as a wall, where a press puts the caption on the photo. A text
+block takes a note on words, written into the text as `{{words|note}}`.
+
+**Not built, his call.** Comments ("nah"), Spotify ("nah"), choose a path
+("eh"), a separate big-text block ("fine" as is). Interactive blocks are not
+required.
+
+**Typing.** His worry was the typing: "if it's cumbersome, it's not gonna work".
+A chart and a table are one box each, a line a row, a comma or a tab between
+columns, so a paste from a spreadsheet works. model.js chartRows and tableOf
+read the box. A cell with a comma inside has to arrive by paste.
+
+**Numbers.** "numbers should never feature as so small. they should always be
+center justified or right justified in some cases." A number in these blocks is
+the largest thing in the block, centred, or right-aligned in a column.
+
+**The ten.** "Does each new block count as one?" "yeah". model.js blockFilled
+says when a block holds enough to count. A divider and a person card do not
+count; a person's photo counts as an image.
+
+**The poll saves votes.** He said a block may save what readers answer. One
+file a project, `<id>.votes.json`, a count for each answer and nothing else.
+`op: "vote"` needs no sign-in but does need the page to be released, or the
+preview token, or a maker or the instructor. The browser remembers the pick.
+There is no guard against a reader clearing their browser and voting again.
+`op: "votesGone"` lets a maker clear one poll. Votes are never counted in the
+builder's preview or on the sample.
+
+**Adding and moving.** His words are at the top of builder.jsx. Add a block
+opens the list over the outline. A block is dragged onto the page and a line
+shows where the block will land; a press adds the block at the end, or below
+the picked block. The picked block carries a bar on the page: drag, up, down,
+remove. Dragging is HTML5 drag, so a phone or tablet presses to add and uses
+the arrows. While a block is dragged, nothing inside the page takes the
+pointer, so a video frame cannot swallow the drop.
+
+**Small words and colour.** The accent colour on the wash, and the "on" colour
+over the accent, do not clear 4.5:1 for small type in every palette. The new
+blocks put small words in ink, or in an ink-on-paper pill over a coloured card.
+The older quiz label ("Question") still uses the accent on the wash.
+
+**Checking.** private/exhibit-builder/demo.html takes `&new=1` (a page of every
+new block), `&only=chart,poll`, `&click=css:<selector>`, and
+`&drag=Poll&onto=2&drop=1` or `&drag=handle` to act out a drag.
+private/exhibit-builder/test-model.mjs checks the model.

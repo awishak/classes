@@ -29,11 +29,13 @@
 // GET  ?class=&mine=1                   a maker: { ok, doc, locked, due, released, topics, full }, or { ok, waiting } before the decisions are released
 // GET  ?class=&id=[&preview=]           a reader: { ok, doc, can }
 // GET  ?class=&id=&notes=1              makers and instructor: { ok, notes }
+// GET  ?class=&id=&votes=1[&preview=]   a reader: { ok, votes: { [block]: [count, ...] } }
 // GET  ?class=&gallery=1                { ok, released, cards } (instructor: every project)
 // POST ?class=  { op: "save", doc }     a maker: { ok, doc }
 // POST ?class=  { op: "upload", name, type, size }  a maker: { ok, uploadUrl, publicUrl }
 // POST ?class=  { op: "note", id, preview, block, text, name }  a reader with the link
 // POST ?class=  { op: "noteGone", id, note }       a maker or the instructor
+// POST ?class=  { op: "vote", id, preview, block, option }   a reader, on a poll block: { ok, votes }
 // POST ?class=  { op: "state", released, unlock: { id, until }, outline: { id, ok } }   the instructor
 
 import { createHash, randomBytes } from "node:crypto";
@@ -50,6 +52,11 @@ const clsOf = (id) => String(id || "").toLowerCase().replace(/[^a-z0-9-]+/g, "")
 const fileFor = (cls, id) => `exhibits/${cls}/${id}.json`;
 const notesFor = (cls, id) => `exhibits/${cls}/${id}.notes.json`;
 const stateFor = (cls) => `exhibits/${cls}/_state.json`;
+// A poll's votes. Andrew, 2026-12-02, asked whether a block may save what
+// readers answer so a poll can show results: "yes". One file a project,
+// { [block id]: [count for each option] }. No names and no addresses are kept.
+const votesFor = (cls, id) => `exhibits/${cls}/${id}.votes.json`;
+const votesOf = async (cls, id) => { const v = await readJson(votesFor(cls, id)); return v && !v.__error && typeof v === "object" && !Array.isArray(v) ? v : {}; };
 
 async function readJson(object) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${object}`, { headers: serviceHeaders(), cache: "no-store" });
@@ -196,6 +203,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, notes: Array.isArray(notes) ? notes : [] });
     }
     if (!released && !maker && !instructor && !holder) return res.status(403).json({ ok: false, error: "This project is not public yet." });
+    if (q.votes) return res.status(200).json({ ok: true, votes: await votesOf(cls, id) });
     return res.status(200).json({ ok: true, doc: publicDoc(doc), released, can: { note: holder || maker || instructor, edit: maker } });
   }
 
@@ -231,6 +239,23 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, note });
   }
 
+  if (op === "vote") {
+    const id = idOfSlug(body.id);
+    const doc = id ? await readJson(fileFor(cls, id)) : null;
+    if (!doc || doc.__error) return res.status(404).json({ ok: false, error: "There is no project at this address." });
+    const maker = !!email && (doc.makers || []).includes(email);
+    if (!(released || String(body.preview || "") === doc.preview || maker || instructor)) return res.status(403).json({ ok: false, error: "This project is not public yet." });
+    const block = (doc.pages || []).flatMap(p => p.blocks || []).find(b => b.id === String(body.block || "") && b.t === "poll");
+    const option = Number(body.option);
+    if (!block || !Number.isInteger(option) || option < 0 || !String((block.options || [])[option] || "").trim()) return res.status(400).json({ ok: false, error: "That is not an answer on this poll." });
+    const all = await votesOf(cls, id);
+    const counts = Array.from({ length: (block.options || []).length }, (_, i) => Math.max(0, Math.floor(Number((all[block.id] || [])[i]) || 0)));
+    if (counts[option] < 1000000) counts[option] += 1;
+    all[block.id] = counts;
+    if (!(await writeJson(votesFor(cls, id), all))) return res.status(502).json({ ok: false, error: "The vote did not save. Try again." });
+    return res.status(200).json({ ok: true, votes: all });
+  }
+
   if (!email) return res.status(401).json({ ok: false, error: "Sign in to work on your project." });
   const roster = await rosterOf(cls);
   const as = instructor && body.as ? lower(body.as) : email;
@@ -245,6 +270,14 @@ export default async function handler(req, res) {
     const notes = await readJson(notesFor(cls, id));
     const list = (Array.isArray(notes) ? notes : []).filter(n => n.id !== String(body.note || ""));
     if (!(await writeJson(notesFor(cls, id), list))) return res.status(502).json({ ok: false, error: "The note did not go." });
+    return res.status(200).json({ ok: true });
+  }
+
+  // A maker tries their own poll while building; this puts the poll back at no votes.
+  if (op === "votesGone") {
+    const all = await votesOf(cls, id);
+    delete all[String(body.block || "")];
+    if (!(await writeJson(votesFor(cls, id), all))) return res.status(502).json({ ok: false, error: "The votes did not clear. Try again." });
     return res.status(200).json({ ok: true });
   }
 
