@@ -51,7 +51,7 @@ export const noticeOf = (s, m, w, due) => {
   let cur = clean;
   const add = (h, say, tail, after) => { steps.push({ h, say, tail, from: cur, after }); cur = after; };
   const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. " + (n ? "Your story has one source that counts. " + ONE_SOURCE : "There are no sources. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
-  const late = (after) => add("Late", "Your story came in " + s.handed + ". It was due " + due + ". A late assignment is supposed to be capped at 50%, which is an F. I lowered your grade by this guideline instead: 30 minutes or less is no change, up to one day is one letter down, more than one day is two letters down.", "With the late lowering", after);
+  const late = (after) => add("Late", "Your story came in " + s.handed + ". It was due " + due + "." + (final === "F" ? "" : " A late assignment is supposed to be capped at 50%, which is an F. I lowered your grade by this guideline instead: 30 minutes or less is no change, up to one day is one letter down, more than one day is two letters down."), "With the late lowering", after);
   if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
   if (pre) {
     if (n < 2) sources(ceil(b, n ? "B+" : "B-"));
