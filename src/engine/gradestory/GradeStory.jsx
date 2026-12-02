@@ -27,7 +27,7 @@ const FIVE = [["A", ["A", "A-"]], ["B", ["B+", "B", "B-"]], ["C", ["C+", "C", "C
 const fold = (d, scale) => (scale === "five" ? FIVE.map(([, ls]) => ls.reduce((n, l) => n + d[LS.indexOf(l)], 0)) : d);
 const namesOf = (scale) => (scale === "five" ? FIVE.map(f => f[0]) : LS);
 
-const KIND = { audio: "Audio story grades", overall: "Overall grades so far" };
+const KIND = { audio: "Audio story grades", overall: "Overall grades so far", visual: "Visual story grades" };
 // [row, the pill, the end of the statement]
 const SPLITS = [
   ["ontime", "Late", "for on-time submissions versus late submissions"],
@@ -63,7 +63,7 @@ function Key({ items }) {
 }
 
 // The spread of one grade, A to F, whole or split in two colors.
-function Spread({ which, source }) {
+function Spread({ which, source, splits = SPLITS }) {
   const [scale, setScale] = useState("full");
   const [split, setSplit] = useState(null);
   const row = split ? rowOf(split) : null;
@@ -76,13 +76,13 @@ function Spread({ which, source }) {
   const focusOf = row ? (focusDid ? row.did : row.not)[which] : whole.map(() => 0), restOf = row ? (focusDid ? row.not : row.did)[which] : whole;
   const focus = fold(focusOf, scale), rest = fold(restOf, scale);
   const names = namesOf(scale), max = Math.max(...fold(whole, scale)), H = 340;
-  const end = split ? SPLITS.find(s => s[0] === split)[2] : "";
+  const end = split ? splits.find(s => s[0] === split)[2] : "";
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
         <h2 className="gs-q">{split ? KIND[which] + " " + end : "Distribution of " + KIND[which].toLowerCase()}</h2>
         <div className="gs-controls">
-          <Pills label="Split the bars" value={split} onPick={setSplit} items={[[null, "Everyone"], ...SPLITS.map(s => [s[0], s[1]])]} />
+          <Pills label="Split the bars" value={split} onPick={setSplit} items={[[null, "Everyone"], ...splits.map(s => [s[0], s[1]])]} />
           <Pills label="Letters" value={scale} onPick={setScale} items={[["full", "A, A-, B+"], ["five", "A, B, C, D, F"]]} />
         </div>
         <div className="gs-bars" style={{ height: H + 34 }}>
@@ -150,17 +150,55 @@ function ByFive() {
   );
 }
 
+// The same drawing for any set of groups: a row a group, its students as dots
+// under the letters, the average at the end. Tones run from green down to red.
+const TONES = { 3: [5, 3, 0], 4: [5, 4, 2, 0] };
+function Strips({ title, rows, source }) {
+  const live = rows.filter(r => r.n), tones = TONES[rows.length] || [5, 4, 3, 2, 0];
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">{title}</h2>
+        <div className="gs-strips">
+          <div className="gs-strip gs-strip-head">
+            <span />
+            <div className="gs-strip-cols">{LS.map(l => <span key={l} className="gs-strip-l">{l}</span>)}</div>
+            <span className="gs-strip-avg-h">Average</span>
+          </div>
+          {live.map(r => (
+            <div key={r.label} className="gs-strip">
+              <div className="gs-strip-say">
+                <b className="gs-strip-b">{r.label}</b>
+                <span>{people(r.n)}</span>
+              </div>
+              <div className="gs-strip-cols">
+                {r.audio.map((n, i) => (
+                  <div key={LS[i]} className="gs-strip-col">{Array.from({ length: n }, (_, k) => <i key={k} className={"gs-t" + tones[rows.indexOf(r)]} />)}</div>
+                ))}
+              </div>
+              <span className="gs-strip-avg">{near(avgOf(r.audio))}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <figcaption className="gs-src">Source: {source}</figcaption>
+    </figure>
+  );
+}
+
 const GROUPS = [["work", "The work"], ["story", "The story"], ["quarter", "The quarter"], ["who", "The class"]];
 const NOTE = {
   work: "COMM 3 gradebook, " + D.all.n + " audio story grades, both sections",
   story: "the 56 stories handed in. Opener, claim and closer are from a read of each transcript",
   quarter: "COMM 3 gradebook and the listening record. The hand-in row counts on-time stories only",
   who: "COMM 3 gradebook and student profiles",
+  asked: "the notes released after pre-production, set against each final story. A row counts only the students asked for that thing. Dynamism counts as done when a quarter or more of the story is not narration",
 };
 
 // One row a comparison: two dots on a line from F to A, and the bar between.
-function Gaps() {
-  const [group, setGroup] = useState("work");
+function Gaps({ only, title }) {
+  const [picked, setGroup] = useState("work");
+  const group = only || picked;
   const which = "audio";
   const rows = D.rows.filter(r => r.group === group);
   // Andrew, 2026-12-01: "please flip third chart. start with A". A is on the left.
@@ -168,10 +206,12 @@ function Gaps() {
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">Difference between average {which === "audio" ? "audio story grades" : "overall grades so far"} for students who did each thing and students who did not</h2>
-        <div className="gs-controls">
-          <Pills label="Which comparisons" value={group} onPick={setGroup} items={GROUPS} />
-        </div>
+        <h2 className="gs-q">{title || "Difference between average audio story grades for students who did each thing and students who did not"}</h2>
+        {only ? null : (
+          <div className="gs-controls">
+            <Pills label="Which comparisons" value={group} onPick={setGroup} items={GROUPS} />
+          </div>
+        )}
         <div className="gs-gaps">
           <div className="gs-gap gs-gap-head">
             <span />
@@ -291,6 +331,13 @@ export default function GradeStory({ config }) {
         <Gaps />
         <Counts />
         <Scatter />
+        <Strips title="Audio story grades for students who did what was asked for after pre-production versus students who did not" rows={D.strips.asked}
+          source={"the notes released after pre-production, set against each final story, " + D.strips.asked.reduce((n, r) => n + r.n, 0) + " students with a note"} />
+        <Gaps only="asked" title="Difference between average audio story grades for each thing asked for after pre-production, did versus did not" />
+        <Strips title="Audio story grades by the mark on pre-production" rows={D.strips.pre} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
+        <Strips title="Audio story grades by the mark on the audio exercise" rows={D.strips.exercise} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
+        <Spread which="visual" splits={[["vLate", "Late", "for on-time submissions versus late submissions, or Submit never pressed"]]}
+          source={"COMM 3 gradebook, " + total(D.all.visual) + " visual story grades, both sections. Stories never handed in are not shown"} />
       </article>
     </div>
   );
@@ -354,6 +401,7 @@ const CSS = `
 .gs-strip-head{border-top:0;padding:0 0 6px}
 .gs-strip-say{display:flex;flex-direction:column}
 .gs-strip-say b{font:700 25px ${SANS}}
+.gs-strip-say b.gs-strip-b{font-size:19px;line-height:1.2}
 .gs-strip-say span{font-size:15.5px;color:var(--soft)}
 .gs-strip-cols{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;align-items:center}
 .gs-strip-l{text-align:center;font:600 23px ${SERIF}}

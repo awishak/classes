@@ -26,6 +26,9 @@ const cls = await row("comm3-f26-v1"), plan = await row("comm3-f26-v1-plan");
 const read = await (await fetch(`${SUPABASE_URL}/storage/v1/object/instructor/comm3-audio-story-read.json`, { headers: H })).json();
 const DIR = homedir() + "/Projects/audio-story-grading/";
 const ta = J(DIR + "ta-mode/data.json"), raw = J(DIR + "data.json");
+// What he asked each student to work on after pre-production: the notes he
+// released Nov 12, numbered, each with a heading ("1. Interviews: ...").
+const preNotes = (await (await fetch(`${SUPABASE_URL}/storage/v1/object/instructor/comm3-audio-pre-notes.json`, { headers: H })).json()).notes || {};
 if (plan.assignmentLog || Object.keys(cls.assignmentLog || {}).length < 13) throw new Error("the work log is not whole; stop");
 
 export const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
@@ -60,11 +63,26 @@ const S = plan.students.filter(s => s.section).map(s => {
   f.five = ["ontime", "pre", "sources", "interview", "reviews"].filter(k => f[k]).length;
   f.all5 = f.five === 5;
   f.bothOn = f.ontime && f.visualOn;
-  return { audio: g ? g.letter : null, overall: wt ? letterOf(sum / wt) : null, f };
+  // The visual story's letter, where it has one of the eleven; a D- reads as D.
+  const vg = (gradeOf("visual", s.name) || {}).letter, visual = vg === "D-" ? "D" : LS.includes(vg) ? vg : null;
+  f.vOn = t.visual ? t.visual.late === false : false;
+  // The marks on the two pieces that lead into the audio story.
+  const MARK = { complete: "Complete", "late-c": "Late or revised", "revisions-c": "Late or revised", notquite: "Not quite" };
+  f.preMark = MARK[bucket("audio-pre")] || "Incomplete or not submitted";
+  f.exMark = MARK[bucket("ex5")] || "Incomplete or not submitted";
+  // His note after pre-production, and whether the story did each thing the
+  // note asked for. Dynamism counts as done when a quarter or more of the
+  // story is something other than the student's narration (Claude's line).
+  const heads = [...String((preNotes[s.email] || {}).note || "").matchAll(/^\d+\.\s*([^:\n]{2,40}):/gm)].map(m => m[1].toLowerCase()).join(" | ");
+  const k = t.kinds || {}, share = t.secs ? ((k.music || 0) + (k.interview || 0) + (k.broadcast || 0)) / t.secs : 0;
+  const asked = { dynamism: /dynamism|sound effects/.test(heads), opening: /opening/.test(heads), thesis: /thesis/.test(heads), closing: /closing|ending/.test(heads), interview: /interview|your dad/.test(heads), info: /new information|sources/.test(heads) };
+  const done = { dynamism: share >= 0.25, opening: f.opener, thesis: f.claim, closing: f.closer, interview: f.interview, info: f.sources };
+  f.asked = Object.keys(asked).filter(x => asked[x]); f.done = f.asked.filter(x => done[x]);
+  return { audio: g ? g.letter : null, overall: wt ? letterOf(sum / wt) : null, visual, f };
 });
 
 const dist = (xs, k) => { const d = Object.fromEntries(LS.map(l => [l, 0])); xs.forEach(s => { if (s[k]) d[s[k]]++; }); return LS.map(l => d[l]); };
-const both = (xs) => ({ n: xs.length, audio: dist(xs, "audio"), overall: dist(xs, "overall") });
+const both = (xs) => ({ n: xs.length, audio: dist(xs, "audio"), overall: dist(xs, "overall"), visual: dist(xs, "visual") });
 const graded = S.filter(s => s.audio), withStory = graded.filter(s => s.f.story), onTime = graded.filter(s => s.f.ontime);
 // [id, group, did, did not, the students the row is about]
 const ROWS = [
@@ -75,7 +93,7 @@ const ROWS = [
   ["clip", "story", "Outside clip", "No outside clip", withStory], ["chapters", "story", "Four or more chapters", "Fewer than four", withStory], ["long", "story", "Four minutes or longer", "Under four minutes", withStory],
   ["sound", "story", "Sound rated Clean or better", "Sound rated lower", withStory],
   ["early", "quarter", "Handed in over an hour early", "Handed in during the last hour", onTime], ["heard", "quarter", "Listened to three or more classmates in full", "Listened to fewer", graded],
-  ["visualOn", "quarter", "Visual story on time", "Visual story late", graded], ["exercise", "quarter", "Audio exercise Complete", "Not Complete", graded],
+  ["visualOn", "quarter", "Visual story on time", "Visual story late, or Submit never pressed", graded], ["exercise", "quarter", "Audio exercise Complete", "Not Complete", graded],
   ["sec1030", "who", "10:30 class", "8:00 class", graded], ["first", "who", "First-years", "Sophomores and up", graded],
 ];
 const out = {
@@ -95,11 +113,29 @@ const DUES = { audio: Date.parse("2026-11-15T23:59:00-08:00"), visual: Date.pars
 const points = (aid, handedOf) => plan.students.filter(s => s.section && taBy[s.id]).map(s => { const g = gradeOf(aid, s.name), t = when(handedOf(taBy[s.id])); const l = g && g.letter === "D-" ? "D" : g && g.letter; return LS.includes(l) && t ? [l, Math.round(((t - DUES[aid]) / 36e5) * 10) / 10] : null; }).filter(Boolean).sort((x, y) => x[1] - y[1]);
 out.scatter = { audio: points("audio", t => t.handed), visual: points("visual", t => (t.visual || {}).handed) };
 console.log("scatter", out.scatter.audio.length, "audio", out.scatter.visual.length, "visual; hours", out.scatter.audio[0][1], "to", out.scatter.audio.at(-1)[1], "|", out.scatter.visual[0][1], "to", out.scatter.visual.at(-1)[1]);
+// The visual story's spread, on time against late, for the students it has a letter for.
+const seen = S.filter(s => s.visual);
+out.all.visual = dist(seen, "visual");
+out.rows.push({ id: "vLate", group: "visual", yes: "On time", no: "Late, or Submit never pressed", did: both(seen.filter(s => s.f.vOn)), not: both(seen.filter(s => !s.f.vOn)) });
+// What was asked for after pre-production, one row a thing: the students asked
+// for the thing who did the thing, and the ones asked who did not.
+const noted = graded.filter(s => s.f.asked.length);
+[["interview", "an interview"], ["info", "new information or sources"], ["dynamism", "more dynamism"], ["opening", "a stronger opening"], ["closing", "a stronger closing"], ["thesis", "a clearer thesis"]]
+  .forEach(([k, say]) => { const a = noted.filter(s => s.f.asked.includes(k)); out.rows.push({ id: "asked-" + k, group: "asked", yes: "Asked for " + say + ", and did", no: "Asked, and did not", did: both(a.filter(s => s.f.done.includes(k))), not: both(a.filter(s => !s.f.done.includes(k))) }); });
+const strip = (pool, rows) => rows.map(([label, fn]) => ({ label, ...both(pool.filter(fn)) }));
+out.strips = {
+  asked: strip(noted, [["Did everything asked", s => s.f.done.length === s.f.asked.length], ["Did some", s => s.f.done.length > 0 && s.f.done.length < s.f.asked.length], ["Did none", s => s.f.done.length === 0]]),
+  pre: strip(graded, ["Complete", "Late or revised", "Not quite", "Incomplete or not submitted"].map(m => [m, s => s.f.preMark === m])),
+  exercise: strip(graded, ["Complete", "Late or revised", "Not quite", "Incomplete or not submitted"].map(m => [m, s => s.f.exMark === m])),
+};
 const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
 const avg = (d) => { const n = d.reduce((a, b) => a + b, 0); return n ? (d.reduce((a, c, i) => a + c * PT[LS[i]], 0) / n).toFixed(2) : "  - "; };
 console.log("roster", S.length, "audio grades", graded.length, "stories", withStory.length, "overall", out.everyone.n);
 out.rows.forEach(r => console.log(r.id.padEnd(10), String(r.did.n).padStart(2), avg(r.did.audio), avg(r.did.overall), "|", String(r.not.n).padStart(2), avg(r.not.audio), avg(r.not.overall)));
 out.five.forEach(r => console.log("five", r.of, String(r.audio.reduce((a, b) => a + b, 0)).padStart(2), avg(r.audio), avg(r.overall), r.audio.join(",")));
 out.counts.forEach(r => console.log(String(r.n).padStart(2), avg(r.overall), avg(r.audio), r.label));
+Object.entries(out.strips).forEach(([k, rows]) => rows.forEach(r => console.log("strip", k.padEnd(9), String(r.n).padStart(2), avg(r.audio), r.label)));
+out.rows.filter(r => r.group === "asked" || r.group === "visual").forEach(r => console.log(r.id.padEnd(16), r.did.n, avg(r.group === "visual" ? r.did.visual : r.did.audio), "|", r.not.n, avg(r.group === "visual" ? r.not.visual : r.not.audio)));
+console.log("visual letters", out.all.visual.join(","));
 if (process.argv.includes("--write")) { writeFileSync(new URL("src/engine/gradestory/data.json", ROOT), JSON.stringify(out, null, 1) + "\n"); console.log("Wrote src/engine/gradestory/data.json"); }
 else console.log("Nothing written. Say --write.");
