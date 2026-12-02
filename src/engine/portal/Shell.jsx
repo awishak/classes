@@ -149,7 +149,7 @@ export default function PortalShell(p) {
         {/* Andrew, 2026-10-15: on Schedule both panes scrolled down together.
             Each column scrolls on its own now, inside the height left under
             the bar, so the home stays put while the page on the right moves. */}
-        <div style={{ maxWidth: 1584, margin: "0 auto", padding: "24px 20px 24px", display: "grid", gridTemplateColumns: "minmax(0, 480px) minmax(0, 1fr)", gap: 32, width: "100%", flex: 1, minHeight: 0 }}>
+        <div style={{ maxWidth: 1584, margin: "0 auto", padding: "24px 20px 24px", display: "grid", gridTemplateColumns: "minmax(0, 340px) minmax(0, 1fr)", gap: 32, width: "100%", flex: 1, minHeight: 0 }}>
           <div className="pt-col" style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
             {seat(2) ? <div style={seat(2)}>{titleRow(homeTitle, homeSub, false)}</div> : titleRow(homeTitle, homeSub, false)}
             {home}
