@@ -11,23 +11,29 @@
 // scripts/comm3-grade-story-data.mjs. No names are in the file. The statement
 // each chart answers is drawn inside the chart, at its top.
 
-import { useEffect, useState } from "react";
-import D from "./data.json";
+import { createContext, useContext, useEffect, useState } from "react";
+import { authHeaders } from "../session.js";
+import { savedPin } from "../../InstructorGate.jsx";
 
-const LS = D.letters;
+// The counts come from the private instructor bucket through
+// /api/sitdown-sheet?sheet=grade-story, never from the repo, which is public.
+// Every chart reads them from here.
+const Counted = createContext(null);
+const useCounts = () => useContext(Counted);
+
+const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
 const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
 const total = (d) => d.reduce((a, b) => a + b, 0);
 const avgOf = (d) => (total(d) ? d.reduce((a, c, i) => a + c * PT[LS[i]], 0) / total(d) : null);
 const near = (x) => (x == null ? "" : LS.reduce((b, l) => (Math.abs(PT[l] - x) < Math.abs(PT[b] - x) ? l : b), "A"));
 const people = (n) => n + (n === 1 ? " student" : " students");
-const rowOf = (id) => D.rows.find(r => r.id === id);
 
 // The five whole letters, each the sum of its signs.
 const FIVE = [["A", ["A", "A-"]], ["B", ["B+", "B", "B-"]], ["C", ["C+", "C", "C-"]], ["D", ["D+", "D"]], ["F", ["F"]]];
 const fold = (d, scale) => (scale === "five" ? FIVE.map(([, ls]) => ls.reduce((n, l) => n + d[LS.indexOf(l)], 0)) : d);
 const namesOf = (scale) => (scale === "five" ? FIVE.map(f => f[0]) : LS);
 
-const KIND = { audio: "Audio story grades", overall: "Overall grades so far", visual: "Visual story grades" };
+const KIND = { audio: "Audio story grades", overall: "Overall grades so far", visual: "Visual story grades", s2: "Sit-Down 2 grades", guide: "Culture Guide grades", scout: "Scouting Report grades" };
 // [row, the pill, the end of the statement]
 const SPLITS = [
   ["ontime", "Late", "for on-time submissions versus late submissions"],
@@ -35,7 +41,7 @@ const SPLITS = [
   ["sources", "Fewer than two sources", "for stories with at least two sources versus fewer"],
   ["interview", "No interview", "for stories with an interview versus none"],
   ["reviews", "Fewer than five reviews", "for students who reviewed five classmates versus fewer"],
-  ["all5", "All five", "for students who did all five versus students who missed at least one"],
+  ["all5", "All five", "for students who did all five versus students who missed at least one", "did"],
 ];
 
 function Pills({ items, value, onPick, label }) {
@@ -64,15 +70,16 @@ function Key({ items }) {
 
 // The spread of one grade, A to F, whole or split in two colors.
 function Spread({ which, source, splits = SPLITS }) {
+  const D = useCounts();
   const [scale, setScale] = useState("full");
   const [split, setSplit] = useState(null);
-  const row = split ? rowOf(split) : null;
+  const row = split ? D.rows.find(r => r.id === split) : null;
   const whole = D.all[which];
   // The group the pill names sits at the bottom of each bar in color, and the
   // rest sits above it, quiet. Andrew, 2026-12-01: "when something is late, it
   // should show on the bottom of each bar, and the rest should be less
   // highlighted." All five names the students who did, so they are the color.
-  const focusDid = split === "all5", tone = focusDid ? "gs-yes" : "gs-no";
+  const focusDid = !!split && splits.find(s => s[0] === split)[3] === "did", tone = focusDid ? "gs-yes" : "gs-no";
   const focusOf = row ? (focusDid ? row.did : row.not)[which] : whole.map(() => 0), restOf = row ? (focusDid ? row.not : row.did)[which] : whole;
   const focus = fold(focusOf, scale), rest = fold(restOf, scale);
   const names = namesOf(scale), max = Math.max(...fold(whole, scale)), H = 340;
@@ -115,14 +122,13 @@ function Spread({ which, source, splits = SPLITS }) {
 // moving to vertical ... grades always horizontal". So each row is its
 // students as dots under the same letters as the first chart, A on the left.
 const THE_FIVE = ["Story on time", "Pre-production Complete", "Two or more sources", "An interview of your own", "Five classmates reviewed"];
-function ByFive() {
-  const which = "audio";
-  const H = 320;
+function ByFive({ which = "audio", list = THE_FIVE, title, source }) {
+  const D = useCounts(), N = list.length;
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">If you did all five of these, what is your average {which === "audio" ? "audio story grade" : "overall grade so far"}?</h2>
-        <ol className="gs-fivelist">{THE_FIVE.map(t => <li key={t}>{t}</li>)}</ol>
+        <h2 className="gs-q">{title || "If you did all five of these, what is your average audio story grade?"}</h2>
+        <ol className="gs-fivelist">{list.map(t => <li key={t}>{t}</li>)}</ol>
         <div className="gs-strips">
           <div className="gs-strip gs-strip-head">
             <span />
@@ -132,12 +138,12 @@ function ByFive() {
           {D.five.filter(f => f.n).map(f => (
             <div key={f.of} className="gs-strip">
               <div className="gs-strip-say">
-                <b>{f.of === 5 ? "All 5" : f.of === 0 ? "None" : f.of + " of 5"}</b>
+                <b>{f.of === N ? "All " + N : f.of === 0 ? "None" : f.of + " of " + N}</b>
                 <span>{people(f.n)}</span>
               </div>
               <div className="gs-strip-cols">
                 {f[which].map((n, i) => (
-                  <div key={LS[i]} className="gs-strip-col">{Array.from({ length: n }, (_, k) => <i key={k} className={"gs-t" + f.of} />)}</div>
+                  <div key={LS[i]} className="gs-strip-col">{Array.from({ length: n }, (_, k) => <i key={k} className={"gs-t" + (f.of === N ? 5 : f.of === 0 ? 0 : Math.max(1, Math.round((f.of / N) * 5)))} />)}</div>
                 ))}
               </div>
               <span className="gs-strip-avg">{near(avgOf(f[which]))}</span>
@@ -145,7 +151,7 @@ function ByFive() {
           ))}
         </div>
       </div>
-      <figcaption className="gs-src">Source: COMM 3 gradebook, {D.all.n} audio story grades, both sections</figcaption>
+      <figcaption className="gs-src">Source: {source || "COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"}</figcaption>
     </figure>
   );
 }
@@ -155,7 +161,7 @@ function ByFive() {
 const TONES = { 3: [5, 3, 0], 4: [5, 4, 2, 0] };
 // `choices` puts pills over the chart, each its own set of rows: [id, the pill,
 // the rows, words added to the statement].
-function Strips({ title, rows: given, choices, source }) {
+function Strips({ title, rows: given, choices, source, which = "audio" }) {
   const [pick, setPick] = useState(choices ? choices[0][0] : null);
   const chosen = choices ? choices.find(c => c[0] === pick) : null, rows = chosen ? chosen[2] : given;
   const live = rows.filter(r => r.n), tones = TONES[rows.length] || [5, 4, 3, 2, 0];
@@ -177,11 +183,11 @@ function Strips({ title, rows: given, choices, source }) {
                 <span>{people(r.n)}</span>
               </div>
               <div className="gs-strip-cols">
-                {r.audio.map((n, i) => (
+                {r[which].map((n, i) => (
                   <div key={LS[i]} className="gs-strip-col">{Array.from({ length: n }, (_, k) => <i key={k} className={"gs-t" + tones[rows.indexOf(r)]} />)}</div>
                 ))}
               </div>
-              <span className="gs-strip-avg">{near(avgOf(r.audio))}</span>
+              <span className="gs-strip-avg">{near(avgOf(r[which]))}</span>
             </div>
           ))}
         </div>
@@ -192,19 +198,19 @@ function Strips({ title, rows: given, choices, source }) {
 }
 
 const GROUPS = [["work", "The work"], ["story", "The story"], ["quarter", "The quarter"], ["who", "The class"]];
-const NOTE = {
+const noteOf = (D) => ({
   work: "COMM 3 gradebook, " + D.all.n + " audio story grades, both sections",
   story: "the 56 stories handed in. Opener, claim and closer are from a read of each transcript",
   quarter: "COMM 3 gradebook and the listening record. The hand-in row counts on-time stories only",
   who: "COMM 3 gradebook and student profiles",
   asked: "the notes released after pre-production, set against each final story. A row counts only the students asked for that thing who reviewed at least one classmate. Dynamism counts as done when a quarter or more of the story is not narration",
-};
+});
 
 // One row a comparison: two dots on a line from F to A, and the bar between.
-function Gaps({ only, title }) {
-  const [picked, setGroup] = useState("work");
+function Gaps({ only, title, which = "audio", groups = GROUPS, notes }) {
+  const D = useCounts(), NOTE = notes || noteOf(D);
+  const [picked, setGroup] = useState(groups[0][0]);
   const group = only || picked;
-  const which = "audio";
   const rows = D.rows.filter(r => r.group === group);
   // Andrew, 2026-12-01: "please flip third chart. start with A". A is on the left.
   const at = (x) => ((4 - x) / 4) * 100 + "%", wide = (x) => (x / 4) * 100 + "%";
@@ -214,7 +220,7 @@ function Gaps({ only, title }) {
         <h2 className="gs-q">{title || "Difference between average audio story grades for students who did each thing and students who did not"}</h2>
         {only ? null : (
           <div className="gs-controls">
-            <Pills label="Which comparisons" value={group} onPick={setGroup} items={GROUPS} />
+            <Pills label="Which comparisons" value={group} onPick={setGroup} items={groups} />
           </div>
         )}
         <div className="gs-gaps">
@@ -248,15 +254,15 @@ function Gaps({ only, title }) {
 }
 
 // How many students did a thing, as squares out of the class, and their grade.
-function Counts() {
-  const all = D.everyone.n;
+function Counts({ which = "audio", title, list, source }) {
+  const D = useCounts(), all = D.everyone.n;
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">How many students did the work, and their average audio story grade</h2>
+        <h2 className="gs-q">{title || "How many students did the work, and their average audio story grade"}</h2>
         <div className="gs-counts">
           {D.counts.map(c => {
-            const a = avgOf(c.audio), tone = a >= 2.5 ? "gs-yes" : "gs-no";
+            const a = avgOf(c[which]), tone = a >= 2.5 ? "gs-yes" : "gs-no";
             return (
               <div key={c.label} className="gs-count">
                 <b className="gs-count-say">{c.label}</b>
@@ -267,9 +273,9 @@ function Counts() {
             );
           })}
         </div>
-        <p className="gs-list">The eight smaller challenges: four exercises, two pre-productions, audio story ideas, final project preferences. Complete means all there and on time.</p>
+        <p className="gs-list">{list || "The eight smaller challenges: four exercises, two pre-productions, audio story ideas, final project preferences. Complete means all there and on time."}</p>
       </div>
-      <figcaption className="gs-src">Source: COMM 3 gradebook, {all} students, both sections</figcaption>
+      <figcaption className="gs-src">Source: {source || "COMM 3 gradebook, " + all + " students, both sections"}</figcaption>
     </figure>
   );
 }
@@ -283,10 +289,11 @@ function Counts() {
 // both fit.
 const squeeze = (h) => Math.sign(h) * Math.log10(1 + Math.abs(h));
 const WHENS = [[-168, "1 week early"], [-24, "1 day early"], [-6, "6 hours early"], [-1, "1 hour early"], [0, "Deadline"], [1, "1 hour late"], [6, "6 hours late"], [24, "1 day late"], [168, "1 week late"], [504, "3 weeks late"]];
-const STORIES = [["audio", "Audio story"], ["visual", "Visual story"]];
+const STORIES_3 = [["audio", "Audio story"], ["visual", "Visual story"]];
 // A steady nudge sideways inside a letter's column, so dots do not stack.
 const nudge = (i, k) => (((i * 37 + k * 17) % 21) / 20 - 0.5) * 0.66;
-function Scatter() {
+function Scatter({ stories: STORIES = STORIES_3, what = "stories", source }) {
+  const D = useCounts();
   const [show, setShow] = useState("both");
   const H = 720, lo = squeeze(-330), hi = squeeze(900);
   const y = (h) => ((squeeze(h) - lo) / (hi - lo)) * 100 + "%";
@@ -295,7 +302,7 @@ function Scatter() {
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">Time submitted and grade, {show === "both" ? "audio story and visual story" : show === "audio" ? "audio story" : "visual story"}</h2>
+        <h2 className="gs-q">Time submitted and grade, {(show === "both" ? STORIES : STORIES.filter(st => st[0] === show)).map(st => st[1].charAt(0).toLowerCase() + st[1].slice(1)).join(" and ")}</h2>
         <div className="gs-controls">
           <Pills label="Which story" value={show} onPick={setShow} items={[["both", "Both"], ...STORIES]} />
         </div>
@@ -308,29 +315,27 @@ function Scatter() {
               {WHENS.map(([h]) => <span key={h} className={"gs-sc-line" + (h === 0 ? " due" : "")} style={{ top: y(h) }} />)}
               {LS.slice(1).map((l, i) => <span key={l} className="gs-sc-vline" style={{ left: ((i + 1) / LS.length) * 100 + "%" }} />)}
               {STORIES.map(([k], n) => D.scatter[k].map((p, i) => (
-                <i key={k + i} className={"gs-sc-dot gs-sc-" + k + (show === "both" || show === k ? "" : " off")} style={{ left: x(p[0], i, n), top: y(p[1]) }} />
+                <i key={k + i} className={"gs-sc-dot gs-sc-" + n + (show === "both" || show === k ? "" : " off")} style={{ left: x(p[0], i, n), top: y(p[1]) }} />
               )))}
             </div>
           </div>
         </div>
         <div className="gs-key">
-          {STORIES.filter(([k]) => show === "both" || show === k).map(([k, say]) => (
-            <span key={k} className="gs-key-item"><i className={"gs-sw gs-sc-" + k} /><b>{say}</b><span>{D.scatter[k].length} stories, {late(k)} late</span></span>
-          ))}
+          {STORIES.map(([k, say], n) => (show === "both" || show === k ? (
+            <span key={k} className="gs-key-item"><i className={"gs-sw gs-sc-" + n} /><b>{say}</b><span>{D.scatter[k].length} {what}, {late(k)} late</span></span>
+          ) : null))}
         </div>
       </div>
-      <figcaption className="gs-src">Source: COMM 3 gradebook and hand-in times, both sections. One dot is one story. Stories never handed in are not shown</figcaption>
+      <figcaption className="gs-src">Source: {source || "COMM 3 gradebook and hand-in times, both sections. One dot is one story. Stories never handed in are not shown"}</figcaption>
     </figure>
   );
 }
 
-export default function GradeStory({ config }) {
-  useEffect(() => { document.title = config.code + " · How to do well"; }, [config]);
+// COMM 3's charts, in the order he built them up on 2026-12-01.
+export function Story3() {
+  const D = useCounts();
   return (
-    <div className="gs">
-      <style>{CSS}</style>
-      <article className="gs-in">
-        <h1 className="gs-h">How can you do well on assignments in this class?</h1>
+    <>
         <Spread which="audio" source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
         <ByFive />
         <Gaps />
@@ -344,9 +349,40 @@ export default function GradeStory({ config }) {
         <Strips title="Audio story grades by the mark on the audio exercise" rows={D.strips.exercise} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
         <Spread which="visual" splits={[["vLate", "Late", "for on-time submissions versus late submissions, or Submit never pressed"]]}
           source={"COMM 3 gradebook, " + total(D.all.visual) + " visual story grades, both sections. Stories never handed in are not shown"} />
+    </>
+  );
+}
+
+const STORY = { comm3: Story3 };
+export function StoryPage({ id, data }) {
+  const Story = STORY[id];
+  return (
+    <div className="gs">
+      <style>{CSS}</style>
+      <article className="gs-in">
+        <h1 className="gs-h">How can you do well on assignments in this class?</h1>
+        {data && Story ? <Counted.Provider value={data}><Story /></Counted.Provider> : null}
       </article>
     </div>
   );
+}
+
+export default function GradeStory({ config }) {
+  const [data, setData] = useState(null);
+  useEffect(() => { document.title = config.code + " · How to do well"; }, [config]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const pin = savedPin();
+        const r = await fetch("/api/sitdown-sheet?sheet=grade-story&class=" + encodeURIComponent(config.id) + (pin ? "&pin=" + encodeURIComponent(pin) : ""), { headers: await authHeaders() });
+        const out = r.ok ? await r.json().catch(() => null) : null;
+        if (alive) setData(out && out.rows ? out : null);
+      } catch { if (alive) setData(null); }
+    })();
+    return () => { alive = false; };
+  }, [config.id]);
+  return <StoryPage id={config.id} data={data} />;
 }
 
 const SERIF = "'Fraunces', 'Iowan Old Style', Georgia, serif", SANS = "'Outfit', -apple-system, BlinkMacSystemFont, sans-serif";
@@ -400,7 +436,7 @@ const CSS = `
 .gs-sc-vline{position:absolute;top:0;bottom:0;border-left:1px solid #efeadd}
 .gs-sc-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;box-shadow:0 0 0 2px #fff;transition:opacity .35s,transform .35s}
 .gs-sc-dot.off{opacity:0;transform:scale(.3)}
-.gs-sc-audio{background:var(--one)}.gs-sc-visual{background:#e0a100}
+.gs-sc-0{background:var(--one)}.gs-sc-1{background:#e0a100}
 @media (max-width:760px){.gs-sc-head,.gs-sc-body{grid-template-columns:78px 1fr;gap:6px}.gs-sc-times span{font-size:10.5px}.gs-sc-times span.due{font-size:12px}.gs-sc-dot{width:10px;height:10px;margin:-5px 0 0 -5px}}
 .gs-strips{display:flex;flex-direction:column}
 .gs-strip{display:grid;grid-template-columns:150px 1fr 110px;gap:20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}

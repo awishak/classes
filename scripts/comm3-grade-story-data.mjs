@@ -3,8 +3,9 @@
 // Andrew, 2026-12-01: "if you just follow instructions and turn things in on
 // time and do your work, you're probably doing pretty darn well in the class",
 // shown as charts: the spread of grades, split by who did a thing and who did
-// not. This writes src/engine/gradestory/data.json, which holds counts by
-// letter and nothing else: no names, no ids, no row for any one student.
+// not. This uploads comm3-grade-story.json to the private instructor bucket,
+// counts by letter and nothing else. The repo is public, so the counts are
+// not kept in it, and neither is any student's name.
 //
 // Reads the class and plan rows (grades, roster, year), the TA file
 // (~/Projects/audio-story-grading/ta-mode/data.json: pre-production, late,
@@ -12,8 +13,8 @@
 // times, voices) and the read file in the bucket (the timeline by voice).
 //
 //   node scripts/comm3-grade-story-data.mjs           prints
-//   node scripts/comm3-grade-story-data.mjs --write   writes data.json
-import { readFileSync, writeFileSync } from "node:fs";
+//   node scripts/comm3-grade-story-data.mjs --write   uploads
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 const ROOT = new URL("../", import.meta.url);
 const SUPABASE_URL = readFileSync(new URL("src/storage-shim.js", ROOT), "utf8").match(/SUPABASE_URL = "([^"]+)"/)[1];
@@ -29,6 +30,7 @@ const ta = J(DIR + "ta-mode/data.json"), raw = J(DIR + "data.json");
 // What he asked each student to work on after pre-production: the notes he
 // released Nov 12, numbered, each with a heading ("1. Interviews: ...").
 const preNotes = (await (await fetch(`${SUPABASE_URL}/storage/v1/object/instructor/comm3-audio-pre-notes.json`, { headers: H })).json()).notes || {};
+const OVERRIDES = existsSync(new URL("private/gradestory-overrides.json", ROOT)) ? J(new URL("private/gradestory-overrides.json", ROOT)) : {};
 if (plan.assignmentLog || Object.keys(cls.assignmentLog || {}).length < 13) throw new Error("the work log is not whole; stop");
 
 export const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
@@ -77,10 +79,9 @@ const S = plan.students.filter(s => s.section).map(s => {
   const k = t.kinds || {}, share = t.secs ? ((k.music || 0) + (k.interview || 0) + (k.broadcast || 0)) / t.secs : 0;
   const asked = { dynamism: /dynamism|sound effects/.test(heads), opening: /opening/.test(heads), thesis: /thesis/.test(heads), closing: /closing|ending/.test(heads), interview: /interview|your dad/.test(heads), info: /new information|sources/.test(heads) };
   const done = { dynamism: share >= 0.25, opening: f.opener, thesis: f.claim, closing: f.closer, interview: f.interview, info: f.sources };
-  // Andrew asked, 2026-12-01, who the C was among "did everything asked". The
-  // note asked this student for two interviews and the story has one; his own
-  // comment on the story says the second is still missing. Not done.
-  if (s.id === "david-castillo") done.interview = false;
+  // A check Andrew corrected by hand: private/gradestory-overrides.json holds
+  // { notDone: { <roster id>: [things] } }. Names stay out of this file.
+  ((OVERRIDES.notDone || {})[s.id] || []).forEach(x => { done[x] = false; });
   f.asked = Object.keys(asked).filter(x => asked[x]); f.done = f.asked.filter(x => done[x]);
   return { audio: g ? g.letter : null, overall: wt ? letterOf(sum / wt) : null, visual, f };
 });
@@ -145,5 +146,11 @@ out.counts.forEach(r => console.log(String(r.n).padStart(2), avg(r.overall), avg
 Object.entries(out.strips).forEach(([k, rows]) => rows.forEach(r => console.log("strip", k.padEnd(9), String(r.n).padStart(2), avg(r.audio), r.label)));
 out.rows.filter(r => r.group === "asked" || r.group === "visual").forEach(r => console.log(r.id.padEnd(16), r.did.n, avg(r.group === "visual" ? r.did.visual : r.did.audio), "|", r.not.n, avg(r.group === "visual" ? r.not.visual : r.not.audio)));
 console.log("visual letters", out.all.visual.join(","));
-if (process.argv.includes("--write")) { writeFileSync(new URL("src/engine/gradestory/data.json", ROOT), JSON.stringify(out, null, 1) + "\n"); console.log("Wrote src/engine/gradestory/data.json"); }
+if (process.argv.includes("--write")) {
+  mkdirSync(new URL("private/gradestory/", ROOT), { recursive: true });
+  writeFileSync(new URL("private/gradestory/comm3.json", ROOT), JSON.stringify(out));
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/instructor/comm3-grade-story.json`, { method: "POST", headers: { ...H, "Content-Type": "application/json", "x-upsert": "true" }, body: JSON.stringify(out) });
+  if (!r.ok) throw new Error("upload: " + r.status + " " + (await r.text()).slice(0, 200));
+  console.log("Uploaded instructor/comm3-grade-story.json; copy in private/gradestory/comm3.json");
+}
 else console.log("Nothing written. Say --write.");

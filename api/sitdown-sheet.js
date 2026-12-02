@@ -43,6 +43,10 @@ const objectFor = (id, n) => {
   // page on there that shows me all the tells of chatgpt or claude style
   // writing."
   if (String(n) === "audio-story-ai") return `${cls}-audio-story-ai.json`;
+  // ?sheet=grade-story is the counts behind /<class>/how-to-do-well, the
+  // class's grades as charts he projects. Counts only, and still not for the
+  // repo: a small group in a count is a student.
+  if (String(n) === "grade-story") return `${cls}-grade-story.json`;
   return String(n) === "audio-pre" ? `${cls}-audio-pre-read.json` : `${cls}-sitdown-${String(n) === "2" ? 2 : 1}.json`;
 };
 
