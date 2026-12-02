@@ -153,12 +153,17 @@ function ByFive() {
 // The same drawing for any set of groups: a row a group, its students as dots
 // under the letters, the average at the end. Tones run from green down to red.
 const TONES = { 3: [5, 3, 0], 4: [5, 4, 2, 0] };
-function Strips({ title, rows, source }) {
+// `choices` puts pills over the chart, each its own set of rows: [id, the pill,
+// the rows, words added to the statement].
+function Strips({ title, rows: given, choices, source }) {
+  const [pick, setPick] = useState(choices ? choices[0][0] : null);
+  const chosen = choices ? choices.find(c => c[0] === pick) : null, rows = chosen ? chosen[2] : given;
   const live = rows.filter(r => r.n), tones = TONES[rows.length] || [5, 4, 3, 2, 0];
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">{title}</h2>
+        <h2 className="gs-q">{title}{chosen && chosen[3] ? ", " + chosen[3] : ""}</h2>
+        {choices ? <div className="gs-controls"><Pills label="Which students" value={pick} onPick={setPick} items={choices.map(c => [c[0], c[1]])} /></div> : null}
         <div className="gs-strips">
           <div className="gs-strip gs-strip-head">
             <span />
@@ -331,7 +336,8 @@ export default function GradeStory({ config }) {
         <Gaps />
         <Counts />
         <Scatter />
-        <Strips title="Audio story grades for students who did what was asked for after pre-production versus students who did not" rows={D.strips.asked}
+        <Strips title="Audio story grades for students who did what was asked for after pre-production versus students who did not"
+          choices={[["all", "Total", D.strips.asked, ""], ["on", "On time", D.strips.askedOn, "stories handed in on time"], ["late", "Late", D.strips.askedLate, "stories handed in late or not at all"]]}
           source={"the notes released after pre-production, set against each final story, " + D.strips.asked.reduce((n, r) => n + r.n, 0) + " students with a note"} />
         <Gaps only="asked" title="Difference between average audio story grades for each thing asked for after pre-production, did versus did not" />
         <Strips title="Audio story grades by the mark on pre-production" rows={D.strips.pre} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />

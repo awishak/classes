@@ -122,9 +122,10 @@ out.rows.push({ id: "vLate", group: "visual", yes: "On time", no: "Late, or Subm
 const noted = graded.filter(s => s.f.asked.length);
 [["interview", "an interview"], ["info", "new information or sources"], ["dynamism", "more dynamism"], ["opening", "a stronger opening"], ["closing", "a stronger closing"], ["thesis", "a clearer thesis"]]
   .forEach(([k, say]) => { const a = noted.filter(s => s.f.asked.includes(k)); out.rows.push({ id: "asked-" + k, group: "asked", yes: "Asked for " + say + ", and did", no: "Asked, and did not", did: both(a.filter(s => s.f.done.includes(k))), not: both(a.filter(s => !s.f.done.includes(k))) }); });
+const ASKED_ROWS = [["Did everything asked", s => s.f.done.length === s.f.asked.length], ["Did some", s => s.f.done.length > 0 && s.f.done.length < s.f.asked.length], ["Did none", s => s.f.done.length === 0]];
 const strip = (pool, rows) => rows.map(([label, fn]) => ({ label, ...both(pool.filter(fn)) }));
 out.strips = {
-  asked: strip(noted, [["Did everything asked", s => s.f.done.length === s.f.asked.length], ["Did some", s => s.f.done.length > 0 && s.f.done.length < s.f.asked.length], ["Did none", s => s.f.done.length === 0]]),
+  asked: strip(noted, ASKED_ROWS), askedOn: strip(noted.filter(s => s.f.ontime), ASKED_ROWS), askedLate: strip(noted.filter(s => !s.f.ontime), ASKED_ROWS),
   pre: strip(graded, ["Complete", "Late or revised", "Not quite", "Incomplete or not submitted"].map(m => [m, s => s.f.preMark === m])),
   exercise: strip(graded, ["Complete", "Late or revised", "Not quite", "Incomplete or not submitted"].map(m => [m, s => s.f.exMark === m])),
 };
