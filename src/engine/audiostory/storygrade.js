@@ -68,7 +68,10 @@ export const noticeOf = (s, m, w, due) => {
   let said = false;
   return steps.map(x => {
     let text = x.say;
-    if (x.tail && x.after !== x.from) { text += (said ? " " : " Your story graded at " + x.from + ". ") + x.tail + " it is " + x.after + "."; said = true; }
+    // An overall he said himself is his call, not the sum of these steps, so
+    // the steps state their facts and name no letter. Andrew, 2026-12-01, of
+    // one student: "cut dillons sentence", and of another: "remove all the stuff".
+    if (!(m && m.overall) && x.tail && x.after !== x.from) { text += (said ? " " : " Your story graded at " + x.from + ". ") + x.tail + " it is " + x.after + "."; said = true; }
     return { h: x.h, text };
   });
 };

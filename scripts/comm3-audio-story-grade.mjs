@@ -43,7 +43,8 @@ const minus = (l) => String(l).replace("-", "−");
 const numbered = (list) => list.map((x, i) => (i + 1) + ". " + x).join("\n");
 
 // Andrew, 2026-12-01, of the three with no audio: "even F on the assignment."
-const NO_AUDIO = "No audio story was submitted.";
+// Then, of the same three: "you won't be able to pass the class without this submitted."
+const NO_AUDIO = "You won't be able to pass the class without this submitted.";
 const people = ta.students.map(s => {
   if (!s.letters) return { name: s.name, overall: "F", comment: NO_AUDIO };
   const m = moves[s.id], c = lettersOf(s, m), overall = finalOf(s, m, W), notice = noticeOf(s, m, W, ta.due);
