@@ -55,7 +55,9 @@ export const noticeOf = (s, m, w, due) => {
   if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
   if (pre) {
     if (n < 2) sources(ceil(b, n ? "B+" : "B-"));
-    add("No pre-production", "I am not supposed to grade this at all if you do not complete pre-production. I graded it, with the overall no higher than D+.", "Without pre-production", ceil(cur, "D+"));
+    add("No pre-production", // An F he gave outright is not a graded story. Andrew, 2026-12-01, of one
+      // told "You cannot receive a grade for this work": "remove that line".
+      "I am not supposed to grade this at all if you do not complete pre-production." + (final === "F" ? "" : " I graded it, with the overall no higher than D+."), "Without pre-production", ceil(cur, "D+"));
     if (lateN) late(final);
   } else {
     if (lateN) late(n < 2 ? down(cur, lateN) : final);
