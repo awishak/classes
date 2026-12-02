@@ -418,3 +418,22 @@ themselves. a notes drawer".
   left panel. Notes are `doc.memos`, each `{ id, by, text, done, at }`, merged
   one by one like sources (model.js mergeDocs) and cut from publicDoc. A dot on
   the button means a note is still open. He cannot read the notes anywhere yet.
+
+## 2 December 2026, evening: the block guide
+
+Andrew: "make a pop up that shows students what each thing is and what they
+can do. i want to pull that up in class and show them".
+
+- **guide.jsx** is the guide: a first screen on how the builder works, then
+  every block with its one line, what a maker can do, and a working sample.
+  Back and Next, or the arrow keys, walk through the blocks.
+- **In the builder** the Guide button in the top row, and "See what each block
+  does" above the block list, open the guide over the whole screen. "Add this
+  block to my page" puts the block on the page and closes the guide.
+- **For the projector** the same guide is a page with no sign-in at
+  `/<class>/exhibits/blocks`. His review and control pages link to the page.
+- **say.jsx** now holds SAY and GLYPH, which the block list and the guide share.
+- **Reader `bare`** shows one page's blocks with no cover, bar or sources. The
+  guide's samples run on the sample exhibit's id, so a poll there saves no vote.
+- The lines under "What you can do", the first screen and the samples are
+  Claude's words. A new block needs a line in DO and a sample in SHOW.

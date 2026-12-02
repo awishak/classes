@@ -631,7 +631,7 @@ function OwnHtml({ url }) {
  * around(block, node) lets a page wrap each block (the builder's click to
  * edit, the preview's notes); narrow forces the phone layout in a small pane.
  */
-export default function Reader({ doc, page, onPage, around, narrow, scrollEl, still }) {
+export default function Reader({ doc, page, onPage, around, narrow, scrollEl, still, bare }) {
   useExhibitFonts();
   const root = useRef(null);
   // A link can name its page: /exhibits/<slug>#3 opens on the third.
@@ -699,7 +699,7 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
     return <section key={p.id} data-page={i} className={scroll ? undefined : "turn"}>
       {head && <div className="room"><span className="ghost" aria-hidden="true">{i + 1}</span><div className="phead gut"><div className="lab">{i + 1} of {pages.length}</div><h2 className="hd">{p.name}</h2></div></div>}
       {out}
-      {i === pages.length - 1 && <div className="gut"><Sources doc={doc} /></div>}
+      {i === pages.length - 1 && !bare && <div className="gut"><Sources doc={doc} /></div>}
     </section>;
   };
 
@@ -716,7 +716,7 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
   return <Zoom.Provider value={still ? null : setBig}><div className={"xr" + (narrow || small ? " narrow" : "")} data-pal={doc.pal} data-type={doc.type} ref={root}>
     <style>{CSS}</style><style>{MORE_CSS}</style>
     {doc.sample && <p className="samp" role="note">This is a sample structure, but the text was written by AI.</p>}
-    {!exhibit ? <>
+    {bare ? (pages[0] ? body(pages[0], 0, false) : null) : !exhibit ? <>
       <Cover doc={doc} />
       {doc.way === "film" ? <div className="gut"><div className="film">{videoOf(doc.film?.url) ? <div className="video"><iframe src={videoOf(doc.film.url).src} title={doc.headline || "The film"} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div> : !srcUrl(doc.film?.audio) && !String(doc.film?.text || "").trim() ? <Frame kind="Your film" /> : null}</div>
         {srcUrl(doc.film?.audio) && <div className="blk col"><AudioClip b={{ url: doc.film.audio, title: doc.headline || "The film, in audio" }} /></div>}
@@ -731,7 +731,7 @@ export default function Reader({ doc, page, onPage, around, narrow, scrollEl, st
       {!pages[cur + 1] && pages.length > 1 && <div className="fin"><div className="in gut"><div><div className="lab">The end</div><div className="hd">{doc.headline}</div></div><button type="button" onClick={() => go(0)}>Back to the start</button></div></div>}
       {pages[cur + 1] && <button type="button" className={"next" + (nextPic ? " pic" : "")} onClick={() => go(cur + 1)}>{nextPic && <img src={nextPic} alt="" />}<div className="in gut"><div><div className="lab">Next</div><div className="hd">{pages[cur + 1].name}</div></div><span className="ar">{Icon.arrow()}</span></div></button>}
     </>}
-    <div className="end" />
+    {!bare && <div className="end" />}
     {s && <div className="pop" role="dialog" aria-label="Source" style={{ left: pop.left, top: pop.top }}>
       <div className="lab">{s.kind === "academic" ? "Academic source" : s.kind === "popular" ? "Popular press source" : "Source"}</div>
       <p className="cite">{cite.lead} <i>{cite.outlet}</i></p>

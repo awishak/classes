@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
+import Guide from "./guide.jsx";
 import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
 import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
@@ -62,7 +63,8 @@ export function ExhibitPage({ config, slug }) {
   useExhibitFonts();
   const preview = useMemo(() => new URLSearchParams(window.location.search).get("preview") || "", []);
   const [got, setGot] = useState(null), [err, setErr] = useState("");
-  const sample = slug === "sample";
+  const guide = slug === "blocks";
+  const sample = slug === "sample" || guide;
   useEffect(() => {
     if (sample) return;
     let on = true;
@@ -70,6 +72,7 @@ export function ExhibitPage({ config, slug }) {
     return () => { on = false; };
   }, [config.id, slug, preview, sample]);
   useEffect(() => { const d = sample ? SAMPLE : got?.doc; if (d?.headline) document.title = d.headline; }, [got, sample]);
+  if (guide) return <Guide classId={config.id} accent={config.accent} />;
   if (sample) return <Reader doc={SAMPLE} />;
   if (err) return <p style={{ padding: 24, font: "17px system-ui" }}>{err}</p>;
   if (!got) return null;
@@ -172,7 +175,7 @@ export function ExhibitReview({ config, roster = [] }) {
     </div>
     <div className="pt-acts">
       {got.released ? <Btn kind="plain" onClick={() => release(false)}>Take back the release</Btn> : <Btn onClick={() => release(true)}>Release to the public gallery</Btn>}
-      <Chip href={`/${config.id}/exhibits`}>The gallery</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={base + "?control"}>How the builder works</Chip>
+      <Chip href={`/${config.id}/exhibits`}>The gallery</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits/blocks`}>What each block does</Chip><Chip href={base + "?control"}>How the builder works</Chip>
       <Chip on={showWho} onClick={() => setShowWho(x => !x)}>Who did what</Chip>
     </div>
     <Sec name="Projects" />
@@ -255,7 +258,7 @@ export function ExhibitControl({ config }) {
   const base = `/${config.id}/worksheets/final-project`;
   return <Shell config={config}>
     <h1 className="pt-h1">Final project, how the builder works</h1>
-    <div className="pt-acts"><Chip href={base}>The builder</Chip><Chip href={base + "?review"}>Review</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits`}>The gallery</Chip></div>
+    <div className="pt-acts"><Chip href={base}>The builder</Chip><Chip href={base + "?review"}>Review</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits/blocks`}>What each block does</Chip><Chip href={`/${config.id}/exhibits`}>The gallery</Chip></div>
     {RULES.map(([head, lines]) => <section key={head} className="pt-stack"><Sec name={head} />
       <div className="pt-row"><div className="pt-main"><ul className="aic-list" style={{ fontSize: 17, display: "grid", gap: 8 }}>{lines.map(l => <li key={l}>{l}</li>)}</ul></div></div></section>)}
   </Shell>;
