@@ -98,9 +98,11 @@ export function withWorksheetSubmits(data, config, sheets) {
     // Submit: "why can't i see the story here". Every such link names them.
     rosterOf(config, data).forEach(s => {
       const log = (al || data.assignmentLog || {})[asg.id]?.[s.name];
-      if (!log || !log.some(e => e.type === "submission" && e.link && toSheet(e.link) && e.link !== theirs(s))) return;
+      // A link that already names someone is left alone: a group sheet points at its owner.
+      const bare = (e) => e.type === "submission" && e.link && toSheet(e.link) && !/[?&]s=/.test(e.link);
+      if (!log || !log.some(bare)) return;
       al = al || { ...(data.assignmentLog || {}) };
-      al[asg.id] = { ...(al[asg.id] || {}), [s.name]: log.map(e => (e.type === "submission" && e.link && toSheet(e.link) ? { ...e, link: theirs(s) } : e)) };
+      al[asg.id] = { ...(al[asg.id] || {}), [s.name]: log.map(e => (bare(e) ? { ...e, link: theirs(s) } : e)) };
     });
   });
   return al ? { ...data, assignmentLog: al } : data;
