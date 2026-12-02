@@ -305,17 +305,32 @@ const GRADE_DEFS = [
   ["A", "Work that is exemplary."],
 ];
 
+// The scale and the note on holistic grading, as one card. With `ask` it also
+// carries his question to a student reading a grade. Andrew, 2026-12-01, of
+// the audio story grades: "i want there to be a card on there. it should cover
+// the F-A thing that we have done. ask them: did you submit your assignment on
+// time and did you follow all directions and meet all requirements? if not
+// that will have negative effects on your grade. and then also the note about
+// holistic grading."
+const ASK_CARD = new Set(["audio"]);
+function ScaleCard({ ask = false }) {
+  return (
+    <div className="pt-scale">
+      <p>In this course and most others, this is how grades are defined.</p>
+      <dl>{GRADE_DEFS.map(([g, w]) => <div key={g}><dt>{g}</dt><dd>{w}</dd></div>)}</dl>
+      {ask ? <p className="after" style={{ paddingBottom: 12 }}>Did you submit your assignment on time, and did you follow all directions and meet all requirements? If not, that will have negative effects on your grade.</p> : null}
+      <p className="after">In this class, I use holistic grading. That means that your final grade is not set until all your work is completed, which gives you the opportunity to show growth throughout the quarter.</p>
+    </div>
+  );
+}
+
 export function MyGradesPage({ config, data, name, go }) {
   const unseen = unseenOf(config, data, name);
   const rows = visibleAssignments(config, data).map(asg => ({ asg, st: workOf(config, data, asg, name, unseen) }));
   const open = (aid) => go("mygrades/" + aid);
   return (
     <div className="pt-body" style={{ gap: 24 }}>
-      <div className="pt-scale">
-        <p>In this course and most others, this is how grades are defined.</p>
-        <dl>{GRADE_DEFS.map(([g, w]) => <div key={g}><dt>{g}</dt><dd>{w}</dd></div>)}</dl>
-        <p className="after">In this class, I use holistic grading. That means that your final grade is not set until all your work is completed, which gives you the opportunity to show growth throughout the quarter.</p>
-      </div>
+      <ScaleCard />
       <GradeTable rows={rows} onOpen={open} />
     </div>
   );
@@ -509,6 +524,7 @@ export function ChallengePage({ config, data, update, name, id, go }) {
   return (
     <div className="pt-body">
       {top}
+      {st.state === "graded" && ASK_CARD.has(asg.id) ? <ScaleCard ask /> : null}
       {st.state === "graded" ? <Sec name="About this work" /> : null}
       {st.state !== "open" ? box : null}
       <div className="pt-stack">
@@ -529,7 +545,8 @@ export function ChallengePage({ config, data, update, name, id, go }) {
               <div className="pt-main">
                 <Say say={say} />
                 {m.kind === "grade" ? <p className="pt-when done"><span>{m.letter}</span></p> : null}
-                {m.kind === "grade" && m.means ? <p className="pt-text">{m.means}</p> : null}
+                {/* The card above defines the letters for this challenge, so the older line for the letter is left off. */}
+                {m.kind === "grade" && m.means && !ASK_CARD.has(asg.id) ? <p className="pt-text">{m.means}</p> : null}
                 {m.why ? <p className="pt-text"><strong>Late: </strong>{m.why}</p> : null}
                 {text ? <p className="pt-text">{text}</p> : null}
                 {link ? <div><Lnk href={link}>{hostOf(link)}</Lnk></div> : null}
