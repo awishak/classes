@@ -197,7 +197,7 @@ const NOTE = {
   story: "the 56 stories handed in. Opener, claim and closer are from a read of each transcript",
   quarter: "COMM 3 gradebook and the listening record. The hand-in row counts on-time stories only",
   who: "COMM 3 gradebook and student profiles",
-  asked: "the notes released after pre-production, set against each final story. A row counts only the students asked for that thing. Dynamism counts as done when a quarter or more of the story is not narration",
+  asked: "the notes released after pre-production, set against each final story. A row counts only the students asked for that thing who reviewed at least one classmate. Dynamism counts as done when a quarter or more of the story is not narration",
 };
 
 // One row a comparison: two dots on a line from F to A, and the bar between.
@@ -338,7 +338,7 @@ export default function GradeStory({ config }) {
         <Scatter />
         <Strips title="Audio story grades for students who did what was asked for after pre-production versus students who did not"
           choices={[["all", "Total", D.strips.asked, ""], ["on", "On time", D.strips.askedOn, "stories handed in on time"], ["late", "Late", D.strips.askedLate, "stories handed in late or not at all"]]}
-          source={"the notes released after pre-production, set against each final story, " + D.strips.asked.reduce((n, r) => n + r.n, 0) + " students with a note"} />
+          source={"the notes released after pre-production, set against each final story, " + D.strips.asked.reduce((n, r) => n + r.n, 0) + " students with a note who reviewed at least one classmate"} />
         <Gaps only="asked" title="Difference between average audio story grades for each thing asked for after pre-production, did versus did not" />
         <Strips title="Audio story grades by the mark on pre-production" rows={D.strips.pre} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
         <Strips title="Audio story grades by the mark on the audio exercise" rows={D.strips.exercise} source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />

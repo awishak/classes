@@ -50,7 +50,7 @@ const S = plan.students.filter(s => s.section).map(s => {
   const bucket = (aid) => (gradeOf(aid, s.name) || {}).bucket;
   const story = !!t.letters, onTime = story && t.late === "none";
   const f = {
-    story, ontime: onTime, pre: t.pre === "Complete", sources: story && t.sources.count >= 2, interview: r.interview ? r.interview.has === true : false, reviews: (t.reviews || 0) >= 5,
+    story, ontime: onTime, pre: t.pre === "Complete", sources: story && t.sources.count >= 2, interview: r.interview ? r.interview.has === true : false, reviews: (t.reviews || 0) >= 5, reviewed: t.reviews || 0,
     blocks: parts.filter(p => p[2] === "interview").length >= 2, music: !!(t.kinds || {}).music, clip: !!(t.kinds || {}).broadcast,
     opener: (r.opener || {}).verdict === "meets", closer: (r.closer || {}).verdict === "meets", claim: (r.thesis || {}).verdict === "meets",
     chapters: (Array.isArray(t.chapters) ? t.chapters.length : t.chapters || 0) >= 4, voices: (Array.isArray(w.voices) ? w.voices.length : 0) >= 3, long: (t.secs || 0) >= 240, sound: (t.peer || 0) >= 3,
@@ -123,7 +123,10 @@ out.all.visual = dist(seen, "visual");
 out.rows.push({ id: "vLate", group: "visual", yes: "On time", no: "Late, or Submit never pressed", did: both(seen.filter(s => s.f.vOn)), not: both(seen.filter(s => !s.f.vOn)) });
 // What was asked for after pre-production, one row a thing: the students asked
 // for the thing who did the thing, and the ones asked who did not.
-const noted = graded.filter(s => s.f.asked.length);
+// Andrew, 2026-12-01: "you should also remove students who didn't do any
+// comments". A student who reviewed no classmates is out of these charts, so
+// the missing reviews do not stand in for the notes.
+const noted = graded.filter(s => s.f.asked.length && s.f.reviewed > 0);
 [["interview", "an interview"], ["info", "new information or sources"], ["dynamism", "more dynamism"], ["opening", "a stronger opening"], ["closing", "a stronger closing"], ["thesis", "a clearer thesis"]]
   .forEach(([k, say]) => { const a = noted.filter(s => s.f.asked.includes(k)); out.rows.push({ id: "asked-" + k, group: "asked", yes: "Asked for " + say + ", and did", no: "Asked, and did not", did: both(a.filter(s => s.f.done.includes(k))), not: both(a.filter(s => !s.f.done.includes(k))) }); });
 const ASKED_ROWS = [["Did everything asked", s => s.f.done.length === s.f.asked.length], ["Did some", s => s.f.done.length > 0 && s.f.done.length < s.f.asked.length], ["Did none", s => s.f.done.length === 0]];
