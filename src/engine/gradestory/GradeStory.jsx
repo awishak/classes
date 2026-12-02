@@ -110,8 +110,10 @@ function Spread({ which, source }) {
 // The average grade for students who did 5, 4, 3, 2 or 0 of the five. Andrew,
 // 2026-12-01, of the first drawing: "makes no sense at all". The five were
 // named under the chart, the bars had no scale, and a column stood empty. So
-// the five are listed above the bars, the bars stand on a scale from F to A,
-// every column says "of 5", and a count nobody had is left out.
+// the five are listed above the chart, every row says "of 5", and a count
+// nobody had is left out. Then of bars rising to a grade: "i don't like grades
+// moving to vertical ... grades always horizontal". So each row is its
+// students as dots under the same letters as the first chart, A on the left.
 const THE_FIVE = ["Story on time", "Pre-production Complete", "Two or more sources", "An interview of your own", "Five classmates reviewed"];
 function ByFive() {
   const which = "audio";
@@ -121,23 +123,26 @@ function ByFive() {
       <div className="gs-panel">
         <h2 className="gs-q">If you did all five of these, what is your average {which === "audio" ? "audio story grade" : "overall grade so far"}?</h2>
         <ol className="gs-fivelist">{THE_FIVE.map(t => <li key={t}>{t}</li>)}</ol>
-        <div className="gs-scaled">
-          <div className="gs-scale" style={{ height: H }}>{["A", "B", "C", "D", "F"].map((l, i) => <span key={l} style={{ bottom: ((4 - i) / 4) * 100 + "%" }}><b>{l}</b></span>)}</div>
-          <div className="gs-five">
-            {D.five.filter(f => f.n).map(f => {
-              const a = avgOf(f[which]);
-              return (
-                <div key={f.of} className="gs-col">
-                  <div className="gs-rise" style={{ height: H }}>
-                    <span className="gs-letter">{near(a)}</span>
-                    <div className={"gs-seg gs-t" + f.of} style={{ height: Math.max(8, (a / 4) * H) }} />
-                  </div>
-                  <span className="gs-of">{f.of === 5 ? "All 5" : f.of === 0 ? "None" : f.of + " of 5"}</span>
-                  <span className="gs-who">{people(f.n)}</span>
-                </div>
-              );
-            })}
+        <div className="gs-strips">
+          <div className="gs-strip gs-strip-head">
+            <span />
+            <div className="gs-strip-cols">{LS.map(l => <span key={l} className="gs-strip-l">{l}</span>)}</div>
+            <span className="gs-strip-avg-h">Average</span>
           </div>
+          {D.five.filter(f => f.n).map(f => (
+            <div key={f.of} className="gs-strip">
+              <div className="gs-strip-say">
+                <b>{f.of === 5 ? "All 5" : f.of === 0 ? "None" : f.of + " of 5"}</b>
+                <span>{people(f.n)}</span>
+              </div>
+              <div className="gs-strip-cols">
+                {f[which].map((n, i) => (
+                  <div key={LS[i]} className="gs-strip-col">{Array.from({ length: n }, (_, k) => <i key={k} className={"gs-t" + f.of} />)}</div>
+                ))}
+              </div>
+              <span className="gs-strip-avg">{near(avgOf(f[which]))}</span>
+            </div>
+          ))}
         </div>
       </div>
       <figcaption className="gs-src">Source: COMM 3 gradebook, {D.all.n} audio story grades, both sections</figcaption>
@@ -279,6 +284,19 @@ const CSS = `
 .gs-scaled .gs-five{padding-left:56px;position:relative}
 .gs-rise{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .gs-rise>*{flex:none}
+.gs-strips{display:flex;flex-direction:column}
+.gs-strip{display:grid;grid-template-columns:150px 1fr 110px;gap:20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.gs-strip-head{border-top:0;padding:0 0 6px}
+.gs-strip-say{display:flex;flex-direction:column}
+.gs-strip-say b{font:700 25px ${SANS}}
+.gs-strip-say span{font-size:15.5px;color:var(--soft)}
+.gs-strip-cols{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;align-items:center}
+.gs-strip-l{text-align:center;font:600 23px ${SERIF}}
+.gs-strip-col{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-content:center;min-height:40px}
+.gs-strip-col i{width:15px;height:15px;border-radius:50%}
+.gs-strip-avg{font:600 44px ${SERIF};text-align:right;line-height:1}
+.gs-strip-avg-h{text-align:right;font-size:15.5px;color:var(--soft)}
+@media (max-width:760px){.gs-strip{grid-template-columns:70px 1fr 48px;gap:8px}.gs-strip-say b{font-size:16px}.gs-strip-say span{font-size:11px}.gs-strip-l{font-size:13px}.gs-strip-cols{gap:2px}.gs-strip-col i{width:7px;height:7px}.gs-strip-col{gap:2px}.gs-strip-avg{font-size:24px}.gs-strip-avg-h{font-size:11px}}
 .gs-fivelist{margin:0;padding:0;list-style:none;counter-reset:five;display:flex;flex-wrap:wrap;gap:10px 30px;font-size:21px;font-weight:600}
 .gs-fivelist li{counter-increment:five;display:flex;align-items:baseline;gap:9px}
 .gs-fivelist li::before{content:counter(five);font:600 24px ${SERIF};color:var(--yes)}
