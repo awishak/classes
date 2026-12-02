@@ -114,16 +114,13 @@ function Spread({ which, source }) {
 // every column says "of 5", and a count nobody had is left out.
 const THE_FIVE = ["Story on time", "Pre-production Complete", "Two or more sources", "An interview of your own", "Five classmates reviewed"];
 function ByFive() {
-  const [which, setWhich] = useState("audio");
+  const which = "audio";
   const H = 320;
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
         <h2 className="gs-q">If you did all five of these, what is your average {which === "audio" ? "audio story grade" : "overall grade so far"}?</h2>
         <ol className="gs-fivelist">{THE_FIVE.map(t => <li key={t}>{t}</li>)}</ol>
-        <div className="gs-controls">
-          <Pills label="Grade" value={which} onPick={setWhich} items={[["audio", "Audio story grade"], ["overall", "Overall grade so far"]]} />
-        </div>
         <div className="gs-scaled">
           <div className="gs-scale" style={{ height: H }}>{["A", "B", "C", "D", "F"].map((l, i) => <span key={l} style={{ bottom: ((4 - i) / 4) * 100 + "%" }}><b>{l}</b></span>)}</div>
           <div className="gs-five">
@@ -159,7 +156,7 @@ const NOTE = {
 // One row a comparison: two dots on a line from F to A, and the bar between.
 function Gaps() {
   const [group, setGroup] = useState("work");
-  const [which, setWhich] = useState("audio");
+  const which = "audio";
   const rows = D.rows.filter(r => r.group === group);
   // Andrew, 2026-12-01: "please flip third chart. start with A". A is on the left.
   const at = (x) => ((4 - x) / 4) * 100 + "%", wide = (x) => (x / 4) * 100 + "%";
@@ -169,7 +166,6 @@ function Gaps() {
         <h2 className="gs-q">Difference between average {which === "audio" ? "audio story grades" : "overall grades so far"} for students who did each thing and students who did not</h2>
         <div className="gs-controls">
           <Pills label="Which comparisons" value={group} onPick={setGroup} items={GROUPS} />
-          <Pills label="Grade" value={which} onPick={setWhich} items={[["audio", "Audio story grade"], ["overall", "Overall grade so far"]]} />
         </div>
         <div className="gs-gaps">
           <div className="gs-gap gs-gap-head">
@@ -207,10 +203,10 @@ function Counts() {
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">How many students did the work, and their average overall grade so far</h2>
+        <h2 className="gs-q">How many students did the work, and their average audio story grade</h2>
         <div className="gs-counts">
           {D.counts.map(c => {
-            const a = avgOf(c.overall), tone = a >= 2.5 ? "gs-yes" : "gs-no";
+            const a = avgOf(c.audio), tone = a >= 2.5 ? "gs-yes" : "gs-no";
             return (
               <div key={c.label} className="gs-count">
                 <b className="gs-count-say">{c.label}</b>
@@ -238,7 +234,6 @@ export default function GradeStory({ config }) {
         <Spread which="audio" source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
         <ByFive />
         <Gaps />
-        <Spread which="overall" source={"COMM 3 gradebook, " + D.all.n + " students with an audio story grade, both sections. Overall is the weighted average of every grade released so far"} />
         <Counts />
       </article>
     </div>
