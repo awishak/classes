@@ -234,9 +234,13 @@ function Comment({ s, c, notice, say, link, brief = false }) {
   const lines = { sound: [], story: [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
-      {say && say.top ? <p>{say.top}</p> : null}
-      {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ul className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
-      {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ul className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ul></div> : null}
+      {/* His own words about this story, as a block ahead of the lists. Andrew,
+          2026-12-01: "you need to give a larger block of info up top, don't leave
+          everything for the bullet points. also, change all bullet points to
+          number lists." */}
+      {say && say.top ? String(say.top).split("\n\n").map(x => <p key={x}>{x}</p>) : null}
+      {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ol className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ol></div> : null}
+      {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ol className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ol></div> : null}
       {notice ? <div className="ata-flagged"><h4 className="ata-h4 ata-flagh">Flags</h4><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4 ata-flagp">{x.h}</h4><p>{x.text}</p></div>)}</div> : null}
       {brief ? null : PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
       {notice ? <p><a className="pt-focus" href={link}>Meet with me</a></p> : null}
@@ -264,7 +268,7 @@ export function TaCard({ ta, s, say = null }) {
   // The proposal's late flag was written before he settled two letters past
   // one day; the line about waiting on his ruling is dropped here.
   const all = [...(s.need || []), ...(s.flags || [])].map(x => x.replace(" Shown at one letter down until you rule.", ""));
-  const flags = <div><h4 className="ata-h4">Flags</h4>{all.length ? <ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul> : <p className="ata-hd">None.</p>}</div>;
+  const flags = <div><h4 className="ata-h4">Flags</h4>{all.length ? <ol className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ol> : <p className="ata-hd">None.</p>}</div>;
   if (s.none || !s.letters) {
     return (
       <div className="ata-card">
@@ -401,7 +405,7 @@ export function TaRules({ ta }) {
   return (
     <section className="ata-sec">
       <h2 className="ata-h">Rules</h2>
-      <ul className="ata-ul">{[weightsSay(ta.weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ul>
+      <ol className="ata-ul">{[weightsSay(ta.weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ol>
     </section>
   );
 }
@@ -562,7 +566,7 @@ export function AudioStoryTA({ config }) {
 
       <section className="ata-sec">
         <h2 className="ata-h">Rules</h2>
-        <ul className="ata-ul">{[weightsSay(weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ul>
+        <ol className="ata-ul">{[weightsSay(weights), ...RULES].map(t => <li key={t}>{t}</li>)}</ol>
       </section>
     </Shell>
   );
@@ -570,7 +574,7 @@ export function AudioStoryTA({ config }) {
 
 function Detail({ s, c, notice, link }) {
   const all = [...s.need, ...s.flags];
-  const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ul className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ul></div> : null;
+  const flags = all.length ? <div><h4 className="ata-h4">Flags</h4><ol className="ata-ul">{all.map(x => <li key={x}>{x}</li>)}</ol></div> : null;
   if (s.none) {
     return (
       <section id="ata-detail" className="ata-detail">
@@ -644,7 +648,7 @@ const CSS = `
 .ata-hd a{color:var(--ca-accent-ink);font-weight:600}
 .ata-h4{font-family:${TOKENS.FONT.label};font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:10px;align-items:center}
 .ata-q{font-family:var(--pt-serif);font-size:28px;font-weight:500;margin:0 0 12px;line-height:1.1;color:${T.primary}}
-.ata-ul{margin:0;padding-left:20px;font-size:16px;line-height:1.45;color:${T.primary}}
+.ata-ul{margin:0;padding-left:26px;font-size:16px;line-height:1.45;color:${T.primary}}
 .ata-ul li{margin:2px 0}
 .ata-big{font-size:24px;min-width:60px;padding:6px 10px;border-radius:10px}
 .ata-huge{font-size:44px;min-width:104px;padding:10px 16px;border-radius:16px;line-height:1.1}
