@@ -88,7 +88,10 @@ export default function GradesPortal() {
       <ThemeStyle theme="clean" />
       <style>{baseCSS() + PORTAL_CSS + CSS}</style>
       <div ref={barRef} style={{ position: "sticky", top: 0, zIndex: 10 }}>
-        <TopNav config={lastClass()} tabs={NAV_TEACH} active="grades" />
+        {/* The class on screen names the bar. Andrew, 2026-12-01, of COMM 3's Grade
+            Flow under a COMM 118 badge: "lots of bugs". To Grade spans the classes
+            and keeps the last one he was in. */}
+        <TopNav config={at.tab !== "todo" && cls ? cls : lastClass()} tabs={NAV_TEACH} active="grades" />
       </div>
       <div className={"gp" + (wide ? " wide" : "")}>
         <div className="gp-head">

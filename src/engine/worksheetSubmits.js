@@ -87,7 +87,13 @@ export function withWorksheetSubmits(data, config, sheets) {
         const live = alive(log).filter(e => e.type === "submission");
         if (live.length && !live.some(e => toSheet(e.link))) return;
         al = al || { ...(data.assignmentLog || {}) };
-        const kept = (log || []).map(e => e.type === "submission" && toSheet(e.link) ? { ...e, link: theirs(owner) } : e);
+        // A card that only points at the worksheet is not the work. The sheet
+        // is, so the card takes the time the sheet first went in. Andrew,
+        // 2026-12-01, of a tile reading 10 min late for a story that came in
+        // five days late: "well did you fix those?"
+        const handed = Date.parse(sh.first_submitted_at || sh.submitted_at);
+        const kept = (log || []).map(e => e.type === "submission" && toSheet(e.link) ? { ...e, link: theirs(owner), ...(handed ? { ts: handed, cardTs: e.ts } : {}) } : e)
+          .sort((a, b) => (a.ts || 0) - (b.ts || 0));
         al[asg.id] = { ...(al[asg.id] || {}), [s.name]: live.length ? kept : [...kept, {
           id: "ws-" + asg.id + "-" + sh.viewer_id, ts: Date.parse(sh.first_submitted_at || sh.submitted_at), type: "submission",
           link: theirs(owner), worksheet: ws.key,
