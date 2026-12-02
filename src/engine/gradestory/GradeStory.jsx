@@ -68,7 +68,13 @@ function Spread({ which, source }) {
   const [split, setSplit] = useState(null);
   const row = split ? rowOf(split) : null;
   const whole = D.all[which];
-  const did = fold(row ? row.did[which] : whole, scale), not = fold(row ? row.not[which] : whole.map(() => 0), scale);
+  // The group the pill names sits at the bottom of each bar in color, and the
+  // rest sits above it, quiet. Andrew, 2026-12-01: "when something is late, it
+  // should show on the bottom of each bar, and the rest should be less
+  // highlighted." All five names the students who did, so they are the color.
+  const focusDid = split === "all5", tone = focusDid ? "gs-yes" : "gs-no";
+  const focusOf = row ? (focusDid ? row.did : row.not)[which] : whole.map(() => 0), restOf = row ? (focusDid ? row.not : row.did)[which] : whole;
+  const focus = fold(focusOf, scale), rest = fold(restOf, scale);
   const names = namesOf(scale), max = Math.max(...fold(whole, scale)), H = 340;
   const end = split ? SPLITS.find(s => s[0] === split)[2] : "";
   return (
@@ -81,19 +87,19 @@ function Spread({ which, source }) {
         </div>
         <div className="gs-bars" style={{ height: H + 34 }}>
           {names.map((l, i) => {
-            const a = did[i], b = not[i], n = a + b;
+            const a = focus[i], b = rest[i], n = a + b;
             return (
               <div key={l} className="gs-col">
                 <span className="gs-n">{n || ""}</span>
-                <div className={"gs-seg " + (row ? "gs-no" : "gs-solo")} style={{ height: (b / max) * H }}>{row && b && (b / max) * H > 26 ? b : ""}</div>
-                <div className={"gs-seg " + (row ? "gs-yes" : "gs-solo")} style={{ height: (a / max) * H }}>{row && a && (a / max) * H > 26 ? a : ""}</div>
+                <div className={"gs-seg " + (row ? "gs-rest" : "gs-solo")} style={{ height: (b / max) * H }}>{row && b && (b / max) * H > 26 ? b : ""}</div>
+                <div className={"gs-seg " + tone} style={{ height: (a / max) * H }}>{row && a && (a / max) * H > 26 ? a : ""}</div>
               </div>
             );
           })}
         </div>
         <div className="gs-axis">{names.map(l => <span key={l}>{l}</span>)}</div>
         {row
-          ? <Key items={[["yes", row.yes, row.did[which]], ["no", row.no, row.not[which]]]} />
+          ? <Key items={focusDid ? [["yes", row.yes, row.did[which]], ["rest", row.no, row.not[which]]] : [["no", row.no, row.not[which]], ["rest", row.yes, row.did[which]]]} />
           : <Key items={[["solo", "Everyone", whole]]} />}
       </div>
       <figcaption className="gs-src">Source: {source}</figcaption>
@@ -251,7 +257,7 @@ const CSS = `
 .gs-n{font:700 22px ${SANS};margin-bottom:6px;font-variant-numeric:tabular-nums}
 .gs-seg{width:100%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 17px ${SANS};overflow:hidden;transition:height .55s cubic-bezier(.3,1.2,.4,1),background .35s}
 .gs-col .gs-seg:first-of-type{border-radius:8px 8px 0 0}
-.gs-solo{background:var(--one)}.gs-yes{background:var(--yes)}.gs-no{background:var(--no)}.gs-a{background:var(--a)}.gs-b{background:var(--b)}
+.gs-solo{background:var(--one)}.gs-yes{background:var(--yes)}.gs-no{background:var(--no)}.gs-a{background:var(--a)}.gs-b{background:var(--b)}.gs-rest{background:#d6cfbd;color:var(--soft)}
 .gs-axis{display:flex;gap:10px;margin-top:-12px}
 .gs-axis span{flex:1;text-align:center;font:600 24px ${SERIF}}
 .gs-key{display:flex;flex-wrap:wrap;gap:10px 34px;font-size:19px;min-height:28px}
