@@ -77,6 +77,10 @@ const S = plan.students.filter(s => s.section).map(s => {
   const k = t.kinds || {}, share = t.secs ? ((k.music || 0) + (k.interview || 0) + (k.broadcast || 0)) / t.secs : 0;
   const asked = { dynamism: /dynamism|sound effects/.test(heads), opening: /opening/.test(heads), thesis: /thesis/.test(heads), closing: /closing|ending/.test(heads), interview: /interview|your dad/.test(heads), info: /new information|sources/.test(heads) };
   const done = { dynamism: share >= 0.25, opening: f.opener, thesis: f.claim, closing: f.closer, interview: f.interview, info: f.sources };
+  // Andrew asked, 2026-12-01, who the C was among "did everything asked". The
+  // note asked this student for two interviews and the story has one; his own
+  // comment on the story says the second is still missing. Not done.
+  if (s.id === "david-castillo") done.interview = false;
   f.asked = Object.keys(asked).filter(x => asked[x]); f.done = f.asked.filter(x => done[x]);
   return { audio: g ? g.letter : null, overall: wt ? letterOf(sum / wt) : null, visual, f };
 });
