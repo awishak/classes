@@ -229,6 +229,56 @@ function Counts() {
   );
 }
 
+// When each story came in against the letter it got. Andrew, 2026-12-01:
+// "scatter plot with time submitted and grades on audio story and visual
+// story. put them all together on one chart and let me toggle. time should go
+// down." Letters run across, A on the left; time runs down, early at the top,
+// the deadline a line, late under it. The time scale is squeezed (a log of
+// the hours each way) so a story a minute early and a story two weeks late
+// both fit.
+const squeeze = (h) => Math.sign(h) * Math.log10(1 + Math.abs(h));
+const WHENS = [[-168, "1 week early"], [-24, "1 day early"], [-6, "6 hours early"], [-1, "1 hour early"], [0, "Deadline"], [1, "1 hour late"], [6, "6 hours late"], [24, "1 day late"], [168, "1 week late"], [504, "3 weeks late"]];
+const STORIES = [["audio", "Audio story"], ["visual", "Visual story"]];
+// A steady nudge sideways inside a letter's column, so dots do not stack.
+const nudge = (i, k) => (((i * 37 + k * 17) % 21) / 20 - 0.5) * 0.66;
+function Scatter() {
+  const [show, setShow] = useState("both");
+  const H = 720, lo = squeeze(-330), hi = squeeze(900);
+  const y = (h) => ((squeeze(h) - lo) / (hi - lo)) * 100 + "%";
+  const x = (l, i, k) => ((LS.indexOf(l) + 0.5 + nudge(i, k)) / LS.length) * 100 + "%";
+  const late = (k) => D.scatter[k].filter(p => p[1] > 0.5).length;
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">Time submitted and grade, {show === "both" ? "audio story and visual story" : show === "audio" ? "audio story" : "visual story"}</h2>
+        <div className="gs-controls">
+          <Pills label="Which story" value={show} onPick={setShow} items={[["both", "Both"], ...STORIES]} />
+        </div>
+        <div className="gs-sc">
+          <div className="gs-sc-head"><span /><div className="gs-strip-cols">{LS.map(l => <span key={l} className="gs-strip-l">{l}</span>)}</div></div>
+          <div className="gs-sc-body" style={{ height: H }}>
+            <div className="gs-sc-times">{WHENS.map(([h, say]) => <span key={h} className={h === 0 ? "due" : ""} style={{ top: y(h) }}>{say}</span>)}</div>
+            <div className="gs-sc-plot">
+              <span className="gs-sc-late" style={{ top: y(0) }} />
+              {WHENS.map(([h]) => <span key={h} className={"gs-sc-line" + (h === 0 ? " due" : "")} style={{ top: y(h) }} />)}
+              {LS.slice(1).map((l, i) => <span key={l} className="gs-sc-vline" style={{ left: ((i + 1) / LS.length) * 100 + "%" }} />)}
+              {STORIES.map(([k], n) => D.scatter[k].map((p, i) => (
+                <i key={k + i} className={"gs-sc-dot gs-sc-" + k + (show === "both" || show === k ? "" : " off")} style={{ left: x(p[0], i, n), top: y(p[1]) }} />
+              )))}
+            </div>
+          </div>
+        </div>
+        <div className="gs-key">
+          {STORIES.filter(([k]) => show === "both" || show === k).map(([k, say]) => (
+            <span key={k} className="gs-key-item"><i className={"gs-sw gs-sc-" + k} /><b>{say}</b><span>{D.scatter[k].length} stories, {late(k)} late</span></span>
+          ))}
+        </div>
+      </div>
+      <figcaption className="gs-src">Source: COMM 3 gradebook and hand-in times, both sections. One dot is one story. Stories never handed in are not shown</figcaption>
+    </figure>
+  );
+}
+
 export default function GradeStory({ config }) {
   useEffect(() => { document.title = config.code + " · How to do well"; }, [config]);
   return (
@@ -240,6 +290,7 @@ export default function GradeStory({ config }) {
         <ByFive />
         <Gaps />
         <Counts />
+        <Scatter />
       </article>
     </div>
   );
@@ -284,6 +335,20 @@ const CSS = `
 .gs-scaled .gs-five{padding-left:56px;position:relative}
 .gs-rise{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .gs-rise>*{flex:none}
+.gs-sc{display:flex;flex-direction:column;gap:8px}
+.gs-sc-head,.gs-sc-body{display:grid;grid-template-columns:150px 1fr;gap:16px}
+.gs-sc-times,.gs-sc-plot{position:relative}
+.gs-sc-times span{position:absolute;right:0;transform:translateY(-50%);font-size:16px;color:var(--soft);white-space:nowrap}
+.gs-sc-times span.due{font-weight:700;font-size:19px;color:var(--ink)}
+.gs-sc-plot{background:#fff;border-radius:12px;overflow:hidden}
+.gs-sc-late{position:absolute;left:0;right:0;bottom:0;background:#fdebe2}
+.gs-sc-line{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.gs-sc-line.due{border-top:3px solid var(--ink)}
+.gs-sc-vline{position:absolute;top:0;bottom:0;border-left:1px solid #efeadd}
+.gs-sc-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;box-shadow:0 0 0 2px #fff;transition:opacity .35s,transform .35s}
+.gs-sc-dot.off{opacity:0;transform:scale(.3)}
+.gs-sc-audio{background:var(--one)}.gs-sc-visual{background:#e0a100}
+@media (max-width:760px){.gs-sc-head,.gs-sc-body{grid-template-columns:78px 1fr;gap:6px}.gs-sc-times span{font-size:10.5px}.gs-sc-times span.due{font-size:12px}.gs-sc-dot{width:10px;height:10px;margin:-5px 0 0 -5px}}
 .gs-strips{display:flex;flex-direction:column}
 .gs-strip{display:grid;grid-template-columns:150px 1fr 110px;gap:20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .gs-strip-head{border-top:0;padding:0 0 6px}

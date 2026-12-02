@@ -87,6 +87,14 @@ const out = {
     ["Fewer than four of the eight Complete", s => s.f.small < 4], ["Both stories on time", s => s.f.bothOn], ["Audio story over a day late, missing, or no pre-production", s => s.f.badLate],
   ].map(([label, fn]) => ({ label, ...both(S.filter(s => s.overall).filter(fn)) })),
 };
+// The scatter at the bottom: one point a story, the letter and how many hours
+// before (negative) or after the deadline the story came in. Times are the
+// hand-in lines of the TA file, read as Pacific time. No names, sorted by time.
+const when = (say) => { const m = String(say || "").match(/([A-Z][a-z]{2}) (\d{1,2}), (\d{1,2}):(\d{2}) (AM|PM)/); if (!m) return null; const mo = { Oct: 10, Nov: 11, Dec: 12 }[m[1]]; if (!mo) return null; const h = (Number(m[3]) % 12) + (m[5] === "PM" ? 12 : 0); const iso = `2026-${mo}-${String(m[2]).padStart(2, "0")}T${String(h).padStart(2, "0")}:${m[4]}:00${mo === 10 ? "-07:00" : "-08:00"}`; return Date.parse(iso); };
+const DUES = { audio: Date.parse("2026-11-15T23:59:00-08:00"), visual: Date.parse("2026-10-25T23:59:00-07:00") };
+const points = (aid, handedOf) => plan.students.filter(s => s.section && taBy[s.id]).map(s => { const g = gradeOf(aid, s.name), t = when(handedOf(taBy[s.id])); const l = g && g.letter === "D-" ? "D" : g && g.letter; return LS.includes(l) && t ? [l, Math.round(((t - DUES[aid]) / 36e5) * 10) / 10] : null; }).filter(Boolean).sort((x, y) => x[1] - y[1]);
+out.scatter = { audio: points("audio", t => t.handed), visual: points("visual", t => (t.visual || {}).handed) };
+console.log("scatter", out.scatter.audio.length, "audio", out.scatter.visual.length, "visual; hours", out.scatter.audio[0][1], "to", out.scatter.audio.at(-1)[1], "|", out.scatter.visual[0][1], "to", out.scatter.visual.at(-1)[1]);
 const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
 const avg = (d) => { const n = d.reduce((a, b) => a + b, 0); return n ? (d.reduce((a, c, i) => a + c * PT[LS[i]], 0) / n).toFixed(2) : "  - "; };
 console.log("roster", S.length, "audio grades", graded.length, "stories", withStory.length, "overall", out.everyone.n);
