@@ -72,7 +72,9 @@ export function withWorksheetSubmits(data, config, sheets) {
     if (!ws || ws.classId !== config.id) return;
     const base = ws.base;
     const theirs = (s) => base + "?s=" + encodeURIComponent(idOf(s));
-    const toSheet = (link) => String(link || "").replace(/[?#].*$/, "").replace(/\/$/, "") === base;
+    // A student can paste the whole address, so the site name is set aside first.
+    const pathOf = (link) => String(link || "").replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+    const toSheet = (link) => pathOf(link) === pathOf(base);
     const byName = new Map(rosterOf(config, data).map(s => [String(s.name || "").trim().toLowerCase(), s]));
     (sheets[ws.key] || []).forEach(sh => {
       const owner = byEmail.get(sh.viewer_id);
