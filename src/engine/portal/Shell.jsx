@@ -36,7 +36,7 @@ const HIS_TITLES = [["flow", "Class flow"], ["schedule", "Schedule"], ["assignme
 const TAB_ICON = { flow: I.work, schedule: I.cal, assignments: I.work, mygrades: I.check, messages: I.mail, class: I.people };
 
 const titleOf = (key, sub, config, data, instructor) => {
-  if (key === "assignments" && sub) {
+  if ((key === "assignments" || key === "mygrades") && sub) {
     if (sub === "new") return "New challenge";
     const a = assignmentsOf(config, data).find(x => x.id === sub);
     return a ? a.title : "My work";
@@ -77,6 +77,15 @@ export default function PortalShell(p) {
       return detailFor(key);
     }
     if (key === "assignments") return sub ? <ChallengePage config={config} data={d} update={write} name={name} id={sub} go={go} /> : work();
+    // A challenge opened from My grades stays under My grades, with the way
+    // back at the top. Andrew, 2026-12-01: "when someone clicks on somethign,
+    // how do they get back to it? ... maekti more apaprent, amek it easier."
+    if (key === "mygrades" && sub) return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div><button type="button" className="pt-backBtn pt-focus" onClick={() => go("mygrades")}>‹ Back to My grades</button></div>
+        <ChallengePage config={config} data={d} update={write} name={name} id={sub} go={go} />
+      </div>
+    );
     if (key === "mygrades" || key === "performance") return <MyGradesPage config={config} data={d} name={name} go={go} />;
     if (key === "messages") return work({ view: "flow", initialFilter: "messages" });
     if (key === "class" || key === "profile" || key === "you") return <ClassPage config={config} data={d} update={write} setPhoto={ctx.setPhoto} name={name} go={go} columns={isDesktop ? 3 : 2} />;

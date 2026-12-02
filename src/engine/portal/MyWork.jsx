@@ -266,25 +266,9 @@ export function MyWorkPage({ config, data, update, name, go, view, setView, onGr
 // was a sheet behind a second button on My work. "My grades should be good
 // for now ... both classes. doesn't need to be printed but should look nicely
 // organized." So it is a page with its own address (/<class>/mygrades) and
-// its own tab. What is graded comes first, in the order the challenges came
-// due, each with its grade, how late it was and his comment in full, nothing
-// folded. What was missed is next, and what is not graded yet is last. No
-// grade so far and no counts: he wants to think about projections first.
-const zeroed = (g) => !!g && (g.score === 0 || g.bucket === "nosub" || g.bucket === "notsubmitted");
-function GradeBlock({ asg, st, said, onOpen }) {
-  const low = zeroed(st.grade);
-  return (
-    <article className="pt-grade">
-      <div className="pt-gradeTop">
-        <button type="button" className="pt-gradeT pt-focus" onClick={onOpen}>{asg.title}<span className="pt-chev" aria-hidden="true">›</span></button>
-        <span className={"pt-gradeG" + (low ? " low" : "")}>{st.letter}</span>
-      </div>
-      <p className="pt-when off"><span>{[asg.due ? "Due " + dueWords(asg.due, asg.dueTime) : "", st.late ? st.lateText : ""].filter(Boolean).join(" · ")}</span>{asg.weight ? <Gm>{asg.weight}%</Gm> : null}</p>
-      {st.grade?.html ? <RichComment html={st.grade.html} /> : null}
-      {said.map(e => <RichComment key={e.id} html={e.html || toHtml(e.text)} />)}
-    </article>
-  );
-}
+// its own tab. No grade so far and no counts: he wants to think about
+// projections first. The page is his definitions and one table; a row opens
+// that challenge under My grades, where the work and his comment are.
 // The whole quarter in one table, each row a way into that challenge.
 // Andrew, 2026-12-01: "i'm good with teh table, but present it as somehting
 // where they cna click on tehir shit ... color code them for students."
@@ -324,10 +308,7 @@ const GRADE_DEFS = [
 export function MyGradesPage({ config, data, name, go }) {
   const unseen = unseenOf(config, data, name);
   const rows = visibleAssignments(config, data).map(asg => ({ asg, st: workOf(config, data, asg, name, unseen) }));
-  const open = (aid) => go("assignments/" + aid);
-  const graded = rows.filter(r => r.st.state === "graded");
-  // What he said on a challenge after its grade went out.
-  const saidOn = (r) => r.st.grade ? alive(data?.assignmentLog?.[r.asg.id]?.[name]).filter(e => e.type === "comment" && e.from !== "student" && e.ts > r.st.grade.ts) : [];
+  const open = (aid) => go("mygrades/" + aid);
   return (
     <div className="pt-body" style={{ gap: 24 }}>
       <div className="pt-scale">
@@ -336,11 +317,6 @@ export function MyGradesPage({ config, data, name, go }) {
         <p className="after">In this class, I use holistic grading. That means that your final grade is not set until all your work is completed, which gives you the opportunity to show growth throughout the quarter.</p>
       </div>
       <GradeTable rows={rows} onOpen={open} />
-      {graded.length ? (
-        <div className="pt-stack" style={{ gap: 12 }}>
-          {graded.map(r => <GradeBlock key={r.asg.id} asg={r.asg} st={r.st} said={saidOn(r)} onOpen={() => open(r.asg.id)} />)}
-        </div>
-      ) : null}
     </div>
   );
 }
