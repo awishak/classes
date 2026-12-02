@@ -107,31 +107,41 @@ function Spread({ which, source }) {
   );
 }
 
-// The average grade for students who did 5, 4, 3, 2, 1 or 0 of the five.
+// The average grade for students who did 5, 4, 3, 2 or 0 of the five. Andrew,
+// 2026-12-01, of the first drawing: "makes no sense at all". The five were
+// named under the chart, the bars had no scale, and a column stood empty. So
+// the five are listed above the bars, the bars stand on a scale from F to A,
+// every column says "of 5", and a count nobody had is left out.
+const THE_FIVE = ["Story on time", "Pre-production Complete", "Two or more sources", "An interview of your own", "Five classmates reviewed"];
 function ByFive() {
   const [which, setWhich] = useState("audio");
-  const H = 300;
+  const H = 320;
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">Average {which === "audio" ? "audio story grade" : "overall grade so far"} by how many of the five a student did</h2>
+        <h2 className="gs-q">If you did all five of these, what is your average {which === "audio" ? "audio story grade" : "overall grade so far"}?</h2>
+        <ol className="gs-fivelist">{THE_FIVE.map(t => <li key={t}>{t}</li>)}</ol>
         <div className="gs-controls">
           <Pills label="Grade" value={which} onPick={setWhich} items={[["audio", "Audio story grade"], ["overall", "Overall grade so far"]]} />
         </div>
-        <div className="gs-five" style={{ height: H + 96 }}>
-          {D.five.map(f => {
-            const a = avgOf(f[which]);
-            return (
-              <div key={f.of} className="gs-col">
-                <span className="gs-letter">{f.n ? near(a) : ""}</span>
-                <div className={"gs-seg gs-t" + f.of} style={{ height: f.n ? Math.max(6, (a / 4) * H) : 0 }} />
-                <span className="gs-of">{f.of === 5 ? "All 5" : f.of}</span>
-                <span className="gs-who">{f.n ? people(f.n) : "No students"}</span>
-              </div>
-            );
-          })}
+        <div className="gs-scaled">
+          <div className="gs-scale" style={{ height: H }}>{["A", "B", "C", "D", "F"].map((l, i) => <span key={l} style={{ bottom: ((4 - i) / 4) * 100 + "%" }}><b>{l}</b></span>)}</div>
+          <div className="gs-five">
+            {D.five.filter(f => f.n).map(f => {
+              const a = avgOf(f[which]);
+              return (
+                <div key={f.of} className="gs-col">
+                  <div className="gs-rise" style={{ height: H }}>
+                    <span className="gs-letter">{near(a)}</span>
+                    <div className={"gs-seg gs-t" + f.of} style={{ height: Math.max(8, (a / 4) * H) }} />
+                  </div>
+                  <span className="gs-of">{f.of === 5 ? "All 5" : f.of === 0 ? "None" : f.of + " of 5"}</span>
+                  <span className="gs-who">{people(f.n)}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        <p className="gs-list">The five: story on time, pre-production Complete, two or more sources, an interview of your own, five classmates reviewed.</p>
       </div>
       <figcaption className="gs-src">Source: COMM 3 gradebook, {D.all.n} audio story grades, both sections</figcaption>
     </figure>
@@ -151,7 +161,8 @@ function Gaps() {
   const [group, setGroup] = useState("work");
   const [which, setWhich] = useState("audio");
   const rows = D.rows.filter(r => r.group === group);
-  const at = (x) => (x / 4) * 100 + "%";
+  // Andrew, 2026-12-01: "please flip third chart. start with A". A is on the left.
+  const at = (x) => ((4 - x) / 4) * 100 + "%", wide = (x) => (x / 4) * 100 + "%";
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
@@ -163,7 +174,7 @@ function Gaps() {
         <div className="gs-gaps">
           <div className="gs-gap gs-gap-head">
             <span />
-            <div className="gs-track">{["F", "D", "C", "B", "A"].map((l, i) => <span key={l} className="gs-tick" style={{ left: at(i) }}>{l}</span>)}</div>
+            <div className="gs-track">{["F", "D", "C", "B", "A"].map((l, i) => <span key={l} className="gs-tick" style={{ left: at(i) }}>{l}</span>).reverse()}</div>
           </div>
           {rows.map(r => {
             const y = avgOf(r.did[which]), n = avgOf(r.not[which]), lo = Math.min(y, n), hi = Math.max(y, n);
@@ -176,9 +187,9 @@ function Gaps() {
                 </div>
                 <div className="gs-track">
                   {[0, 1, 2, 3, 4].map(i => <span key={i} className="gs-grid" style={{ left: at(i) }} />)}
-                  <span className="gs-link" style={{ left: at(lo), width: at(hi - lo) }} />
-                  <span className={"gs-dot " + (neutral ? "gs-b" : "gs-no")} style={{ left: at(n) }}><u className={n <= y ? "l" : "r"}>{near(n)}</u></span>
-                  <span className={"gs-dot " + (neutral ? "gs-a" : "gs-yes")} style={{ left: at(y) }}><u className={y < n ? "l" : "r"}>{near(y)}</u></span>
+                  <span className="gs-link" style={{ left: at(hi), width: wide(hi - lo) }} />
+                  <span className={"gs-dot " + (neutral ? "gs-b" : "gs-no")} style={{ left: at(n) }}><u className={n <= y ? "r" : "l"}>{near(n)}</u></span>
+                  <span className={"gs-dot " + (neutral ? "gs-a" : "gs-yes")} style={{ left: at(y) }}><u className={y < n ? "r" : "l"}>{near(y)}</u></span>
                 </div>
               </div>
             );
@@ -264,8 +275,19 @@ const CSS = `
 .gs-key-item{display:inline-flex;align-items:center;gap:9px}
 .gs-key-item span{color:var(--soft)}
 .gs-sw{display:inline-block;width:16px;height:16px;border-radius:5px;flex:none}
-.gs-five{gap:22px;border-bottom:0}
-.gs-five .gs-seg{border-radius:10px 10px 0 0;border-bottom:2px solid var(--ink)}
+.gs-five{gap:22px;border-bottom:0;flex:1;align-items:flex-start}
+.gs-scaled{display:flex;gap:14px;padding-top:64px}
+.gs-scale{position:relative;width:100%;flex:none;margin-right:-100%;pointer-events:none}
+.gs-scale span{position:absolute;left:0;right:0;border-bottom:1px solid var(--line)}
+.gs-scale span:last-child{border-bottom:2px solid var(--ink)}
+.gs-scale b{position:absolute;left:0;bottom:4px;font:600 22px ${SERIF};color:var(--soft)}
+.gs-scaled .gs-five{padding-left:56px;position:relative}
+.gs-rise{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.gs-rise>*{flex:none}
+.gs-fivelist{margin:0;padding:0;list-style:none;counter-reset:five;display:flex;flex-wrap:wrap;gap:10px 30px;font-size:21px;font-weight:600}
+.gs-fivelist li{counter-increment:five;display:flex;align-items:baseline;gap:9px}
+.gs-fivelist li::before{content:counter(five);font:600 24px ${SERIF};color:var(--yes)}
+.gs-five .gs-seg{border-radius:10px 10px 0 0}
 .gs-letter{font:600 46px ${SERIF};line-height:1;margin-bottom:8px}
 .gs-of{font:700 24px ${SANS};margin-top:10px}
 .gs-who{font-size:15.5px;color:var(--soft);margin-top:2px}
@@ -279,7 +301,7 @@ const CSS = `
 .gs-gap-say b{color:var(--ink);font-weight:600}
 .gs-gap-say em{font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .gs-gap-say .gs-sw{width:12px;height:12px;border-radius:50%}
-.gs-track{position:relative;height:44px;margin:0 44px 0 30px}
+.gs-track{position:relative;height:44px;margin:0 44px 0 44px}
 .gs-gap-head .gs-track{height:30px}
 .gs-tick{position:absolute;top:0;transform:translateX(-50%);font:600 22px ${SERIF}}
 .gs-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
