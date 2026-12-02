@@ -313,6 +313,7 @@ export function MyGradesPage({ config, data, name, go }) {
       <div className="pt-scale">
         <p>In this course and most others, this is how grades are defined.</p>
         <dl>{GRADE_DEFS.map(([g, w]) => <div key={g}><dt>{g}</dt><dd>{w}</dd></div>)}</dl>
+        <p className="after">In this class, I use holistic grading. That means that your final grade is not set until all your work is completed, which gives you the opportunity to show growth throughout the quarter.</p>
       </div>
       {graded.length ? (
         <div className="pt-day"><Sec name="Graded" /><div className="pt-stack" style={{ gap: 12 }}>

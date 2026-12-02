@@ -150,6 +150,7 @@ textarea.pt-field{resize:vertical;min-height:64px;line-height:1.5}
 .pt-gradeG.low{color:var(--pt-late-ink)}
 .pt-scale{background:var(--surface-card);border-radius:16px;box-shadow:0 0 0 1px var(--line-soft);padding:16px 18px}
 .pt-scale p{margin:0 0 10px;font-size:15px;line-height:1.45;color:var(--text-primary)}
+.pt-scale p.after{margin:0;padding-top:12px;box-shadow:0 -1px 0 var(--line-soft)}
 .pt-scale dl{margin:0;display:flex;flex-direction:column}
 .pt-scale dl div{display:flex;align-items:baseline;gap:14px;padding:7px 0;box-shadow:0 -1px 0 var(--line-soft)}
 .pt-scale dt{font-family:var(--pt-serif);font-size:20px;font-weight:600;width:20px;flex:none}
