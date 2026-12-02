@@ -116,7 +116,7 @@ export function InstructorNavRow({ config, here, focusClass }) {
   return (
     <div style={{ background: TOKENS.SURFACE.card, borderBottom: "1px solid " + TOKENS.LINE.soft,
       padding: here === "class" ? "8px 20px" : "6px 20px" }}>
-      <div style={{ maxWidth: 1240, margin: "0 auto", display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ maxWidth: 1584, margin: "0 auto", display: "flex", alignItems: "center", gap: 12 }}>
         <InstructorNav config={config} here={here} focusClass={focusClass} />
         {here !== "repo" && config?.desc ? (
           <span style={{ fontFamily: F, fontSize: 15, color: TEXT_MUTED, minWidth: 0,

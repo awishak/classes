@@ -873,7 +873,7 @@ export default function ClassApp({ config: classConfig, initialCard }) {
   // amount of scrolling loses the way back.
   const PreviewBar = preview && !switched ? (
     <div style={{ background: a, color: "#fff" }}>
-      <div style={{ maxWidth: 1240, margin: "0 auto", padding: "10px 16px", display: "flex",
+      <div style={{ maxWidth: 1584, margin: "0 auto", padding: "10px 16px", display: "flex",
         alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Seeing the class as {preview}</span>
         <span style={{ fontSize: 15, opacity: .85 }}>
