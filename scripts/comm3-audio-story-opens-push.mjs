@@ -44,10 +44,10 @@ const none = [], lost = [];
 for (const s of ta.students) {
   if (!s.letters) continue;
   const c = lines[s.id], email = String(s.email || "").trim().toLowerCase();
-  if (!c || !(c.liked || []).length) { none.push(s.name); continue; }
+  if (!c || (!(c.liked || []).length && !c.top)) { none.push(s.name); continue; }
   if (!read.students[email]) { lost.push(s.name); continue; }
-  const { open, next, top, ...kept } = read.students[email].say || {};
-  read.students[email].say = { ...kept, ...(c.top ? { top: c.top } : {}), liked: c.liked, work: c.work || [] };
+  const { open, next, top, bare, ...kept } = read.students[email].say || {};
+  read.students[email].say = { ...kept, ...(c.top ? { top: c.top } : {}), ...(c.bare ? { bare: true } : {}), liked: c.liked, work: c.work || [] };
   n++;
 }
 console.log(`${n} students have the two lists.`);

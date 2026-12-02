@@ -55,7 +55,9 @@ const people = ta.students.map(s => {
   if ((say.liked || []).length) out.push("**Things I liked**\n" + numbered(say.liked));
   if ((say.work || []).length) out.push("**Things I'll encourage you to work on**\n" + numbered(say.work));
   const lines = { sound: [], story: [], dir: dirSay(s), work: workSay(s) };
-  PARTS.forEach(([k, t]) => out.push(["**" + t + ": " + minus(c[k]) + "**", ...lines[k]].join("\n")));
+  // A comment marked bare is his words alone. Andrew, 2026-12-01, of a
+  // student told he cannot receive a grade: "remove all this".
+  if (!say.bare) PARTS.forEach(([k, t]) => out.push(["**" + t + ": " + minus(c[k]) + "**", ...lines[k]].join("\n")));
   if (notice) out.push("Meet with me: " + MEET);
   return { name: s.name, overall, comment: out.join("\n\n") };
 });
