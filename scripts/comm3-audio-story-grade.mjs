@@ -16,7 +16,7 @@
 //   ... node node_modules/.grade-as.mjs --write --release  and released
 
 import { readFileSync } from "node:fs";
-import { placeCard, writeCard, releasePatch, boardOf, BUCKETS, cardLetter, bucketOf } from "../src/engine/grades.js";
+import { releaseCounts, placeCard, writeCard, releasePatch, boardOf, BUCKETS, cardLetter, bucketOf } from "../src/engine/grades.js";
 import { noticeOf, finalOf, lettersOf, dirSay, workSay, NOTICE_OPEN } from "../src/engine/audiostory/storygrade.js";
 
 const ROOT = process.cwd() + "/";
@@ -89,6 +89,8 @@ const counts = {};
 people.forEach(p => { counts[p.overall] = (counts[p.overall] || 0) + 1; });
 console.log(people.length + " students: " + Object.keys(PLACE).filter(k => counts[k]).map(k => counts[k] + " " + k).join(", "));
 
+// On a board already released, how many students a release would reach.
+console.log("a release now would send: " + JSON.stringify(releaseCounts(next, AID)));
 const after = releasePatch(next, AID, now + people.length, {});
 const sent = people.map(p => (after.assignmentLog[AID][p.name] || []).filter(e => e.board).pop());
 const wrong = people.filter((p, i) => !sent[i] || sent[i].letter !== p.overall);
