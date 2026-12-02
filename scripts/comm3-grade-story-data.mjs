@@ -1,0 +1,97 @@
+// The counts behind /comm3/how-to-do-well, the story he projects for COMM 3.
+//
+// Andrew, 2026-12-01: "if you just follow instructions and turn things in on
+// time and do your work, you're probably doing pretty darn well in the class",
+// shown as charts: the spread of grades, split by who did a thing and who did
+// not. This writes src/engine/gradestory/data.json, which holds counts by
+// letter and nothing else: no names, no ids, no row for any one student.
+//
+// Reads the class and plan rows (grades, roster, year), the TA file
+// (~/Projects/audio-story-grading/ta-mode/data.json: pre-production, late,
+// sources, reviews, the read of each story), the pull beside it (hand-in
+// times, voices) and the read file in the bucket (the timeline by voice).
+//
+//   node scripts/comm3-grade-story-data.mjs           prints
+//   node scripts/comm3-grade-story-data.mjs --write   writes data.json
+import { readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+const ROOT = new URL("../", import.meta.url);
+const SUPABASE_URL = readFileSync(new URL("src/storage-shim.js", ROOT), "utf8").match(/SUPABASE_URL = "([^"]+)"/)[1];
+const env = Object.fromEntries(readFileSync(new URL(".env.local", ROOT), "utf8").split("\n").filter(l => l.includes("=") && !l.startsWith("#"))
+  .map(l => { const i = l.indexOf("="); return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^"|"$/g, "")]; }));
+const key = env.SUPABASE_SERVICE_ROLE_KEY, H = { apikey: key, Authorization: "Bearer " + key };
+const row = async (id) => ((await (await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.${id}&select=data`, { headers: H })).json())[0] || {}).data;
+const J = (p) => JSON.parse(readFileSync(p, "utf8"));
+const cls = await row("comm3-f26-v1"), plan = await row("comm3-f26-v1-plan");
+const read = await (await fetch(`${SUPABASE_URL}/storage/v1/object/instructor/comm3-audio-story-read.json`, { headers: H })).json();
+const DIR = homedir() + "/Projects/audio-story-grading/";
+const ta = J(DIR + "ta-mode/data.json"), raw = J(DIR + "data.json");
+if (plan.assignmentLog || Object.keys(cls.assignmentLog || {}).length < 13) throw new Error("the work log is not whole; stop");
+
+export const LS = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
+const SCORE = { A: 95, B: 85, C: 75, D: 65 };
+const gradeOf = (aid, name) => ((cls.assignmentLog[aid] || {})[name] || []).filter(e => !e.deleted && e.type === "grade").pop();
+// The same sum as standingOf in grades.js, kept as a number.
+const scoreOf = (g) => { if (!g || g.score == null || g.score === "") return null; const m = String(g.letter || "").match(/^([A-D])([+-])$/); return m && Number(g.score) === SCORE[m[1]] ? SCORE[m[1]] + (m[2] === "+" ? 3 : -3) : Number(g.score); };
+// Claude's cutoffs for a plus and a minus on the overall; he said yes to them 2026-12-01.
+const letterOf = (n) => n >= 93 ? "A" : n >= 90 ? "A-" : n >= 87 ? "B+" : n >= 83 ? "B" : n >= 80 ? "B-" : n >= 77 ? "C+" : n >= 73 ? "C" : n >= 70 ? "C-" : n >= 67 ? "D+" : n >= 60 ? "D" : "F";
+const taBy = Object.fromEntries(ta.students.map(s => [s.id, s])), rawBy = Object.fromEntries(raw.students.map(s => [s.id, s]));
+const SMALL = ["ex1", "ex2", "ex3", "ex5", "visual-pre", "audio-pre", "audio-ideas", "final-ideas"];
+const DUE = Date.parse("2026-11-16T07:59:00Z");
+
+const S = plan.students.filter(s => s.section).map(s => {
+  const t = taBy[s.id] || {}, w = rawBy[s.id] || {}, r = t.read || {}, parts = ((read.students[s.email] || {}).timeline || {}).parts || [];
+  const g = gradeOf("audio", s.name);
+  let sum = 0, wt = 0;
+  plan.assignments.forEach(a => { const sc = scoreOf(gradeOf(a.id, s.name)), x = Number(a.weight) || 0; if (sc == null || !x) return; sum += sc * x; wt += x; });
+  const bucket = (aid) => (gradeOf(aid, s.name) || {}).bucket;
+  const story = !!t.letters, onTime = story && t.late === "none";
+  const f = {
+    story, ontime: onTime, pre: t.pre === "Complete", sources: story && t.sources.count >= 2, interview: r.interview ? r.interview.has === true : false, reviews: (t.reviews || 0) >= 5,
+    blocks: parts.filter(p => p[2] === "interview").length >= 2, music: !!(t.kinds || {}).music, clip: !!(t.kinds || {}).broadcast,
+    opener: (r.opener || {}).verdict === "meets", closer: (r.closer || {}).verdict === "meets", claim: (r.thesis || {}).verdict === "meets",
+    chapters: (Array.isArray(t.chapters) ? t.chapters.length : t.chapters || 0) >= 4, voices: (Array.isArray(w.voices) ? w.voices.length : 0) >= 3, long: (t.secs || 0) >= 240, sound: (t.peer || 0) >= 3,
+    early: onTime && w.submitted ? (DUE - Date.parse(w.submitted)) / 36e5 >= 1 : false,
+    heard: (t.heard || []).filter(h => h >= 90).length >= 3, visualOn: t.visual ? t.visual.late === false : false, exercise: bucket("ex5") === "complete",
+    sec1030: s.section === "10:30", first: ((cls.profiles || {})[s.name] || {}).year === "First-year",
+    small: SMALL.filter(a => bucket(a) === "complete").length,
+    badLate: !story || t.late === "two" || t.pre === "Not submitted",
+  };
+  f.five = ["ontime", "pre", "sources", "interview", "reviews"].filter(k => f[k]).length;
+  f.all5 = f.five === 5;
+  f.bothOn = f.ontime && f.visualOn;
+  return { audio: g ? g.letter : null, overall: wt ? letterOf(sum / wt) : null, f };
+});
+
+const dist = (xs, k) => { const d = Object.fromEntries(LS.map(l => [l, 0])); xs.forEach(s => { if (s[k]) d[s[k]]++; }); return LS.map(l => d[l]); };
+const both = (xs) => ({ n: xs.length, audio: dist(xs, "audio"), overall: dist(xs, "overall") });
+const graded = S.filter(s => s.audio), withStory = graded.filter(s => s.f.story), onTime = graded.filter(s => s.f.ontime);
+// [id, group, did, did not, the students the row is about]
+const ROWS = [
+  ["ontime", "work", "On time", "Late", graded], ["pre", "work", "Pre-production Complete", "Not Complete", graded], ["sources", "work", "Two or more sources", "Fewer than two", graded],
+  ["interview", "work", "Own interview", "No interview", graded], ["reviews", "work", "Reviewed five classmates", "Reviewed fewer", graded], ["all5", "work", "Did all five", "Missed at least one", graded],
+  ["blocks", "story", "Two or more interview blocks", "Fewer than two", withStory], ["voices", "story", "Three or more voices", "Fewer than three", withStory], ["opener", "story", "Strong opener", "Weaker opener", withStory],
+  ["claim", "story", "Clear claim", "Unclear claim", withStory], ["closer", "story", "Strong closer", "Weaker closer", withStory], ["music", "story", "Music", "No music", withStory],
+  ["clip", "story", "Outside clip", "No outside clip", withStory], ["chapters", "story", "Four or more chapters", "Fewer than four", withStory], ["long", "story", "Four minutes or longer", "Under four minutes", withStory],
+  ["sound", "story", "Sound rated Clean or better", "Sound rated lower", withStory],
+  ["early", "quarter", "Handed in over an hour early", "Handed in during the last hour", onTime], ["heard", "quarter", "Listened to three or more classmates in full", "Listened to fewer", graded],
+  ["visualOn", "quarter", "Visual story on time", "Visual story late", graded], ["exercise", "quarter", "Audio exercise Complete", "Not Complete", graded],
+  ["sec1030", "who", "10:30 class", "8:00 class", graded], ["first", "who", "First-years", "Sophomores and up", graded],
+];
+const out = {
+  built: new Date().toISOString().slice(0, 10), letters: LS, all: both(graded), everyone: both(S.filter(s => s.overall)),
+  rows: ROWS.map(([id, group, yes, no, pool]) => ({ id, group, yes, no, did: both(pool.filter(s => s.f[id])), not: both(pool.filter(s => !s.f[id])) })),
+  five: [5, 4, 3, 2, 1, 0].map(k => ({ ...both(graded.filter(s => s.f.five === k)), of: k })),
+  counts: [
+    ["All eight smaller challenges Complete", s => s.f.small === 8], ["Six or more of the eight Complete", s => s.f.small >= 6], ["Four or more of the eight Complete", s => s.f.small >= 4],
+    ["Fewer than four of the eight Complete", s => s.f.small < 4], ["Both stories on time", s => s.f.bothOn], ["Audio story over a day late, missing, or no pre-production", s => s.f.badLate],
+  ].map(([label, fn]) => ({ label, ...both(S.filter(s => s.overall).filter(fn)) })),
+};
+const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
+const avg = (d) => { const n = d.reduce((a, b) => a + b, 0); return n ? (d.reduce((a, c, i) => a + c * PT[LS[i]], 0) / n).toFixed(2) : "  - "; };
+console.log("roster", S.length, "audio grades", graded.length, "stories", withStory.length, "overall", out.everyone.n);
+out.rows.forEach(r => console.log(r.id.padEnd(10), String(r.did.n).padStart(2), avg(r.did.audio), avg(r.did.overall), "|", String(r.not.n).padStart(2), avg(r.not.audio), avg(r.not.overall)));
+out.five.forEach(r => console.log("five", r.of, String(r.audio.reduce((a, b) => a + b, 0)).padStart(2), avg(r.audio), avg(r.overall), r.audio.join(",")));
+out.counts.forEach(r => console.log(String(r.n).padStart(2), avg(r.overall), avg(r.audio), r.label));
+if (process.argv.includes("--write")) { writeFileSync(new URL("src/engine/gradestory/data.json", ROOT), JSON.stringify(out, null, 1) + "\n"); console.log("Wrote src/engine/gradestory/data.json"); }
+else console.log("Nothing written. Say --write.");

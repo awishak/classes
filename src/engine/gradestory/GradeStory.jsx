@@ -1,0 +1,301 @@
+// /comm3/how-to-do-well: a visual story of the class's grades, for the projector.
+//
+// Andrew, 2026-12-01: "the takeaway is, if you just follow instructions and
+// turn things in on time and do your work, you're probably doing pretty darn
+// well in the class." And of the shape: a COMM 3 visual story, graphics down
+// one column, "I don't need your text in between ... literally ask the
+// question", with buttons that recolor the bars in two colors, did and did
+// not. The headline is his.
+//
+// Everything drawn here is a count from data.json, written by
+// scripts/comm3-grade-story-data.mjs. No names are in the file. The statement
+// each chart answers is drawn inside the chart, at its top.
+
+import { useEffect, useState } from "react";
+import D from "./data.json";
+
+const LS = D.letters;
+const PT = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, F: 0 };
+const total = (d) => d.reduce((a, b) => a + b, 0);
+const avgOf = (d) => (total(d) ? d.reduce((a, c, i) => a + c * PT[LS[i]], 0) / total(d) : null);
+const near = (x) => (x == null ? "" : LS.reduce((b, l) => (Math.abs(PT[l] - x) < Math.abs(PT[b] - x) ? l : b), "A"));
+const people = (n) => n + (n === 1 ? " student" : " students");
+const rowOf = (id) => D.rows.find(r => r.id === id);
+
+// The five whole letters, each the sum of its signs.
+const FIVE = [["A", ["A", "A-"]], ["B", ["B+", "B", "B-"]], ["C", ["C+", "C", "C-"]], ["D", ["D+", "D"]], ["F", ["F"]]];
+const fold = (d, scale) => (scale === "five" ? FIVE.map(([, ls]) => ls.reduce((n, l) => n + d[LS.indexOf(l)], 0)) : d);
+const namesOf = (scale) => (scale === "five" ? FIVE.map(f => f[0]) : LS);
+
+const KIND = { audio: "Audio story grades", overall: "Overall grades so far" };
+// [row, the pill, the end of the statement]
+const SPLITS = [
+  ["ontime", "Late", "for on-time submissions versus late submissions"],
+  ["pre", "No pre-production", "for pre-production marked Complete versus not Complete"],
+  ["sources", "Fewer than two sources", "for stories with at least two sources versus fewer"],
+  ["interview", "No interview", "for stories with an interview versus none"],
+  ["reviews", "Fewer than five reviews", "for students who reviewed five classmates versus fewer"],
+  ["all5", "All five", "for students who did all five versus students who missed at least one"],
+];
+
+function Pills({ items, value, onPick, label }) {
+  return (
+    <div className="gs-pills" role="group" aria-label={label}>
+      {items.map(([id, say]) => (
+        <button key={String(id)} type="button" className={"gs-pill" + (value === id ? " on" : "")} aria-pressed={value === id} onClick={() => onPick(id)}>{say}</button>
+      ))}
+    </div>
+  );
+}
+
+function Key({ items }) {
+  return (
+    <div className="gs-key">
+      {items.map(([tone, say, d]) => (
+        <span key={say} className="gs-key-item">
+          <i className={"gs-sw gs-" + tone} />
+          <b>{say}</b>
+          <span>{people(total(d))}, average {near(avgOf(d))}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// The spread of one grade, A to F, whole or split in two colors.
+function Spread({ which, source }) {
+  const [scale, setScale] = useState("full");
+  const [split, setSplit] = useState(null);
+  const row = split ? rowOf(split) : null;
+  const whole = D.all[which];
+  const did = fold(row ? row.did[which] : whole, scale), not = fold(row ? row.not[which] : whole.map(() => 0), scale);
+  const names = namesOf(scale), max = Math.max(...fold(whole, scale)), H = 340;
+  const end = split ? SPLITS.find(s => s[0] === split)[2] : "";
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">{split ? KIND[which] + " " + end : "Distribution of " + KIND[which].toLowerCase()}</h2>
+        <div className="gs-controls">
+          <Pills label="Split the bars" value={split} onPick={setSplit} items={[[null, "Everyone"], ...SPLITS.map(s => [s[0], s[1]])]} />
+          <Pills label="Letters" value={scale} onPick={setScale} items={[["full", "A, A-, B+"], ["five", "A, B, C, D, F"]]} />
+        </div>
+        <div className="gs-bars" style={{ height: H + 34 }}>
+          {names.map((l, i) => {
+            const a = did[i], b = not[i], n = a + b;
+            return (
+              <div key={l} className="gs-col">
+                <span className="gs-n">{n || ""}</span>
+                <div className={"gs-seg " + (row ? "gs-no" : "gs-solo")} style={{ height: (b / max) * H }}>{row && b && (b / max) * H > 26 ? b : ""}</div>
+                <div className={"gs-seg " + (row ? "gs-yes" : "gs-solo")} style={{ height: (a / max) * H }}>{row && a && (a / max) * H > 26 ? a : ""}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="gs-axis">{names.map(l => <span key={l}>{l}</span>)}</div>
+        {row
+          ? <Key items={[["yes", row.yes, row.did[which]], ["no", row.no, row.not[which]]]} />
+          : <Key items={[["solo", "Everyone", whole]]} />}
+      </div>
+      <figcaption className="gs-src">Source: {source}</figcaption>
+    </figure>
+  );
+}
+
+// The average grade for students who did 5, 4, 3, 2, 1 or 0 of the five.
+function ByFive() {
+  const [which, setWhich] = useState("audio");
+  const H = 300;
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">Average {which === "audio" ? "audio story grade" : "overall grade so far"} by how many of the five a student did</h2>
+        <div className="gs-controls">
+          <Pills label="Grade" value={which} onPick={setWhich} items={[["audio", "Audio story grade"], ["overall", "Overall grade so far"]]} />
+        </div>
+        <div className="gs-five" style={{ height: H + 96 }}>
+          {D.five.map(f => {
+            const a = avgOf(f[which]);
+            return (
+              <div key={f.of} className="gs-col">
+                <span className="gs-letter">{f.n ? near(a) : ""}</span>
+                <div className={"gs-seg gs-t" + f.of} style={{ height: f.n ? Math.max(6, (a / 4) * H) : 0 }} />
+                <span className="gs-of">{f.of === 5 ? "All 5" : f.of}</span>
+                <span className="gs-who">{f.n ? people(f.n) : "No students"}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="gs-list">The five: story on time, pre-production Complete, two or more sources, an interview of your own, five classmates reviewed.</p>
+      </div>
+      <figcaption className="gs-src">Source: COMM 3 gradebook, {D.all.n} audio story grades, both sections</figcaption>
+    </figure>
+  );
+}
+
+const GROUPS = [["work", "The work"], ["story", "The story"], ["quarter", "The quarter"], ["who", "The class"]];
+const NOTE = {
+  work: "COMM 3 gradebook, " + D.all.n + " audio story grades, both sections",
+  story: "the 56 stories handed in. Opener, claim and closer are from a read of each transcript",
+  quarter: "COMM 3 gradebook and the listening record. The hand-in row counts on-time stories only",
+  who: "COMM 3 gradebook and student profiles",
+};
+
+// One row a comparison: two dots on a line from F to A, and the bar between.
+function Gaps() {
+  const [group, setGroup] = useState("work");
+  const [which, setWhich] = useState("audio");
+  const rows = D.rows.filter(r => r.group === group);
+  const at = (x) => (x / 4) * 100 + "%";
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">Difference between average {which === "audio" ? "audio story grades" : "overall grades so far"} for students who did each thing and students who did not</h2>
+        <div className="gs-controls">
+          <Pills label="Which comparisons" value={group} onPick={setGroup} items={GROUPS} />
+          <Pills label="Grade" value={which} onPick={setWhich} items={[["audio", "Audio story grade"], ["overall", "Overall grade so far"]]} />
+        </div>
+        <div className="gs-gaps">
+          <div className="gs-gap gs-gap-head">
+            <span />
+            <div className="gs-track">{["F", "D", "C", "B", "A"].map((l, i) => <span key={l} className="gs-tick" style={{ left: at(i) }}>{l}</span>)}</div>
+          </div>
+          {rows.map(r => {
+            const y = avgOf(r.did[which]), n = avgOf(r.not[which]), lo = Math.min(y, n), hi = Math.max(y, n);
+            const neutral = group === "who";
+            return (
+              <div key={r.id} className="gs-gap">
+                <div className="gs-gap-say">
+                  <span><i className={"gs-sw " + (neutral ? "gs-a" : "gs-yes")} /><b>{r.yes}</b> <em>{r.did.n}</em></span>
+                  <span><i className={"gs-sw " + (neutral ? "gs-b" : "gs-no")} />{r.no} <em>{r.not.n}</em></span>
+                </div>
+                <div className="gs-track">
+                  {[0, 1, 2, 3, 4].map(i => <span key={i} className="gs-grid" style={{ left: at(i) }} />)}
+                  <span className="gs-link" style={{ left: at(lo), width: at(hi - lo) }} />
+                  <span className={"gs-dot " + (neutral ? "gs-b" : "gs-no")} style={{ left: at(n) }}><u className={n <= y ? "l" : "r"}>{near(n)}</u></span>
+                  <span className={"gs-dot " + (neutral ? "gs-a" : "gs-yes")} style={{ left: at(y) }}><u className={y < n ? "l" : "r"}>{near(y)}</u></span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <figcaption className="gs-src">Source: {NOTE[group]}</figcaption>
+    </figure>
+  );
+}
+
+// How many students did a thing, as squares out of the class, and their grade.
+function Counts() {
+  const all = D.everyone.n;
+  return (
+    <figure className="gs-fig">
+      <div className="gs-panel">
+        <h2 className="gs-q">How many students did the work, and their average overall grade so far</h2>
+        <div className="gs-counts">
+          {D.counts.map(c => {
+            const a = avgOf(c.overall), tone = a >= 2.5 ? "gs-yes" : "gs-no";
+            return (
+              <div key={c.label} className="gs-count">
+                <b className="gs-count-say">{c.label}</b>
+                <div className="gs-units">{Array.from({ length: all }, (_, i) => <i key={i} className={i < c.n ? tone : "gs-off"} />)}</div>
+                <span className="gs-count-n">{c.n} of {all}</span>
+                <span className={"gs-count-l " + tone}>{near(a)}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="gs-list">The eight smaller challenges: four exercises, two pre-productions, audio story ideas, final project preferences. Complete means all there and on time.</p>
+      </div>
+      <figcaption className="gs-src">Source: COMM 3 gradebook, {all} students, both sections</figcaption>
+    </figure>
+  );
+}
+
+export default function GradeStory({ config }) {
+  useEffect(() => { document.title = config.code + " · How to do well"; }, [config]);
+  return (
+    <div className="gs">
+      <style>{CSS}</style>
+      <article className="gs-in">
+        <h1 className="gs-h">How can you do well on assignments in this class?</h1>
+        <Spread which="audio" source={"COMM 3 gradebook, " + D.all.n + " audio story grades, both sections"} />
+        <ByFive />
+        <Gaps />
+        <Spread which="overall" source={"COMM 3 gradebook, " + D.all.n + " students with an audio story grade, both sections. Overall is the weighted average of every grade released so far"} />
+        <Counts />
+      </article>
+    </div>
+  );
+}
+
+const SERIF = "'Fraunces', 'Iowan Old Style', Georgia, serif", SANS = "'Outfit', -apple-system, BlinkMacSystemFont, sans-serif";
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap');
+.gs{--ink:#16213a;--soft:#5c6478;--line:#dcd6c8;--paper:#f7f3ea;--yes:#149a5b;--no:#f0652f;--one:#2d4fa3;--a:#2d4fa3;--b:#8a94ad;
+  min-height:100vh;background:#fff;color:var(--ink);font-family:${SANS};padding:56px 24px 120px}
+.gs-in{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:64px}
+.gs-h{margin:0;font-family:${SERIF};font-size:68px;font-weight:600;line-height:1.04;letter-spacing:-.02em;max-width:16ch}
+.gs-fig{margin:0;display:flex;flex-direction:column;gap:10px}
+.gs-panel{background:var(--paper);border-radius:22px;padding:36px 40px 32px;display:flex;flex-direction:column;gap:22px}
+.gs-q{margin:0;font-family:${SERIF};font-size:34px;font-weight:600;line-height:1.16;letter-spacing:-.01em;max-width:30ch;min-height:2.32em}
+.gs-src{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);padding:0 6px}
+.gs-controls{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+.gs-pills{display:flex;flex-wrap:wrap;gap:8px}
+.gs-pill{font:600 15.5px ${SANS};color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:9px 16px;min-height:42px;cursor:pointer;transition:background .18s,color .18s,border-color .18s,transform .12s}
+.gs-pill:hover{border-color:var(--ink)}
+.gs-pill:active{transform:scale(.96)}
+.gs-pill.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.gs-pill:focus-visible{outline:3px solid var(--one);outline-offset:2px}
+.gs-bars,.gs-five{display:flex;align-items:flex-end;gap:10px;border-bottom:2px solid var(--ink)}
+.gs-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+.gs-n{font:700 22px ${SANS};margin-bottom:6px;font-variant-numeric:tabular-nums}
+.gs-seg{width:100%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 17px ${SANS};overflow:hidden;transition:height .55s cubic-bezier(.3,1.2,.4,1),background .35s}
+.gs-col .gs-seg:first-of-type{border-radius:8px 8px 0 0}
+.gs-solo{background:var(--one)}.gs-yes{background:var(--yes)}.gs-no{background:var(--no)}.gs-a{background:var(--a)}.gs-b{background:var(--b)}
+.gs-axis{display:flex;gap:10px;margin-top:-12px}
+.gs-axis span{flex:1;text-align:center;font:600 24px ${SERIF}}
+.gs-key{display:flex;flex-wrap:wrap;gap:10px 34px;font-size:19px;min-height:28px}
+.gs-key-item{display:inline-flex;align-items:center;gap:9px}
+.gs-key-item span{color:var(--soft)}
+.gs-sw{display:inline-block;width:16px;height:16px;border-radius:5px;flex:none}
+.gs-five{gap:22px;border-bottom:0}
+.gs-five .gs-seg{border-radius:10px 10px 0 0;border-bottom:2px solid var(--ink)}
+.gs-letter{font:600 46px ${SERIF};line-height:1;margin-bottom:8px}
+.gs-of{font:700 24px ${SANS};margin-top:10px}
+.gs-who{font-size:15.5px;color:var(--soft);margin-top:2px}
+.gs-t5{background:#149a5b}.gs-t4{background:#5fae4a}.gs-t3{background:#d9a521}.gs-t2{background:#ee8a2c}.gs-t1{background:#f0652f}.gs-t0{background:#d9432b}
+.gs-list{margin:0;font-size:17.5px;line-height:1.5;color:var(--soft);max-width:70ch}
+.gs-gaps{display:flex;flex-direction:column}
+.gs-gap{display:grid;grid-template-columns:minmax(260px,36%) 1fr;gap:28px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.gs-gap-head{border-top:0;padding:0 0 4px}
+.gs-gap-say{display:flex;flex-direction:column;gap:3px;font-size:17px;line-height:1.3}
+.gs-gap-say span{display:flex;align-items:center;gap:8px;color:var(--soft)}
+.gs-gap-say b{color:var(--ink);font-weight:600}
+.gs-gap-say em{font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}
+.gs-gap-say .gs-sw{width:12px;height:12px;border-radius:50%}
+.gs-track{position:relative;height:44px;margin:0 44px 0 30px}
+.gs-gap-head .gs-track{height:30px}
+.gs-tick{position:absolute;top:0;transform:translateX(-50%);font:600 22px ${SERIF}}
+.gs-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.gs-link{position:absolute;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:#cfc8b6;transition:left .5s cubic-bezier(.3,1.1,.4,1),width .5s cubic-bezier(.3,1.1,.4,1)}
+.gs-dot{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;box-shadow:0 0 0 3px var(--paper);transition:left .5s cubic-bezier(.3,1.1,.4,1)}
+.gs-dot u{position:absolute;top:50%;transform:translateY(-50%);text-decoration:none;font:700 17px ${SANS};color:var(--ink);white-space:nowrap}
+.gs-dot u.r{left:31px}.gs-dot u.l{right:31px}
+.gs-counts{display:flex;flex-direction:column}
+.gs-count{display:grid;grid-template-columns:minmax(220px,30%) 1fr 84px 64px;gap:22px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.gs-count:first-child{border-top:0}
+.gs-count-say{font-size:18px;font-weight:600;line-height:1.3}
+.gs-units{display:grid;grid-template-columns:repeat(30,1fr);gap:4px}
+.gs-units i{aspect-ratio:1;border-radius:4px}
+.gs-off{background:#e6dfcf}
+.gs-count-n{font-size:16px;color:var(--soft);font-variant-numeric:tabular-nums;text-align:right}
+.gs-count-l{font:600 38px ${SERIF};text-align:right;background:none!important}
+.gs-count-l.gs-yes{color:var(--yes)}.gs-count-l.gs-no{color:var(--no)}
+@media (max-width:760px){
+  .gs{padding:28px 14px 72px}.gs-in{gap:40px}.gs-h{font-size:40px}.gs-panel{padding:22px 16px}.gs-q{font-size:23px}
+  .gs-bars{gap:4px}.gs-axis{gap:4px}.gs-axis span{font-size:15px}.gs-n{font-size:14px}.gs-five{gap:8px}.gs-letter{font-size:28px}.gs-who{font-size:12px;text-align:center}
+  .gs-gap{grid-template-columns:1fr;gap:6px}.gs-gap-head span:first-child{display:none}
+  .gs-count{grid-template-columns:1fr 60px;gap:8px 12px}.gs-units{grid-column:1/-1;order:3}.gs-count-n{display:none}
+}
+@media (prefers-reduced-motion:reduce){.gs-seg,.gs-link,.gs-dot,.gs-pill{transition:none}}
+`;

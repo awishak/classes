@@ -41,6 +41,7 @@ import StoryReviews from "./engine/visualstory/reviews.jsx";
 import ClassmatesStories from "./engine/visualstory/reading.jsx";
 import ClassmatesAudio from "./engine/audiostory/listening.jsx";
 import AudioReviews from "./engine/audiostory/listenreviews.jsx";
+import GradeStory from "./engine/gradestory/GradeStory.jsx";
 import SampleStory from "./engine/visualstory/sample.jsx";
 import GradingIdeas from "./engine/portal/GradingIdeas.jsx";
 import CheckinAnswers from "./engine/CheckinAnswers.jsx";
@@ -334,6 +335,10 @@ export default function App() {
   // Classmates' audio stories, for listening and comments: /comm3/audio-stories.
   const asr = path.match(/^\/(comm3|comm999)\/audio-stories\/?$/);
   if (asr && ENGINE[asr[1]]) return <ClassmatesAudio config={ENGINE[asr[1]]} />;
+  // The class's grades as a visual story, for the projector: /comm3/how-to-do-well.
+  if (/^\/comm3\/how-to-do-well\/?$/.test(path)) {
+    return <InstructorGate what="COMM 3 grades story"><InstructorBar config={ENGINE.comm3} always><GradeStory config={ENGINE.comm3} /></InstructorBar></InstructorGate>;
+  }
   // Who reviewed which audio story, for the instructor: /comm3/audio-reviews.
   const asw = path.match(/^\/(comm3|comm999)\/audio-reviews\/?$/);
   if (asw && ENGINE[asw[1]]) {
