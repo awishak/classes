@@ -68,7 +68,14 @@ const cls = await rowOf(ID), plan = await rowOf(PLAN);
 if (!cls || !plan) throw new Error("no class row or no plan row");
 const where = plan.gradeBoard ? PLAN : cls.gradeBoard ? ID : null;
 if (!where) throw new Error("neither row has a gradeBoard");
-const cur = where === PLAN ? plan : cls;
+if (where !== PLAN) throw new Error("the board is not on the plan row; this script writes the board there and the log on the class row");
+// The board is the plan row's and the work log is the class row's. Worked on
+// as one view and written back to the row each belongs to. The first release
+// from this script, 2026-12-01, wrote the log onto the plan row, where it hid
+// the class row's whole log from every page and was then saved over it.
+const { assignmentLog: stray, ...planOnly } = plan;
+if (stray) console.log("WARNING: the plan row carries an assignmentLog. Run scripts/comm3-log-restore.mjs first.");
+const cur = { ...planOnly, assignmentLog: cls.assignmentLog || {} };
 const board = boardOf(cur, AID);
 console.log(`board on ${where}; cards now: ${Object.keys(board.cards || {}).length}, sorted ${Object.values(board.cards || {}).filter(c => c.bucket).length}, released: ${board.released ? new Date(board.released.at).toISOString() : "no"}`);
 
@@ -101,10 +108,20 @@ if (show) { const p = people.find(x => x.name.toLowerCase().includes(show.toLowe
 
 if (!write) { console.log("\nNothing written. Say --write to sort the cards and write the comments, and --release with it to release."); process.exit(0); }
 if (wrong.length) throw new Error("not writing: the letters would not come out right");
-const data = release ? after : next;
+const { assignmentLog: logOut, ...planOut } = release ? after : next;
+if (stray) throw new Error("not writing while the plan row carries an assignmentLog");
 const w = await fetch(`${SUPABASE_URL}/rest/v1/app_data?on_conflict=id`, {
   method: "POST", headers: { ...H, Prefer: "return=representation,resolution=merge-duplicates" },
-  body: JSON.stringify({ id: where, data, updated_at: new Date().toISOString() }),
+  body: JSON.stringify({ id: PLAN, data: planOut, updated_at: new Date().toISOString() }),
 });
-if (!w.ok) throw new Error(`write ${where}: ${w.status} ${(await w.text()).slice(0, 200)}`);
+if (!w.ok) throw new Error(`write ${PLAN}: ${w.status} ${(await w.text()).slice(0, 200)}`);
+if (release) {
+  // The class row as it is this second, with only this challenge's log changed.
+  const fresh = await rowOf(ID);
+  const w2 = await fetch(`${SUPABASE_URL}/rest/v1/app_data?on_conflict=id`, {
+    method: "POST", headers: { ...H, Prefer: "return=representation,resolution=merge-duplicates" },
+    body: JSON.stringify({ id: ID, data: { ...fresh, assignmentLog: { ...(fresh.assignmentLog || {}), [AID]: logOut[AID] } }, updated_at: new Date().toISOString() }),
+  });
+  if (!w2.ok) throw new Error(`write ${ID}: ${w2.status} ${(await w2.text()).slice(0, 200)}`);
+}
 console.log(`wrote ${where}: ${people.length} cards sorted with comments on ${AID}. ${release ? "Released." : "Not released."}`);
