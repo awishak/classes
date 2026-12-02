@@ -186,7 +186,7 @@ export function ExhibitReview({ config, roster = [] }) {
           {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
           {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
           {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
-          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).map(p => p.name).filter(Boolean).join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
+          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
           {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
           <span className="pt-acts"><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</span>
@@ -236,6 +236,7 @@ const RULES = [
     "The checklist never blocks anything. It shows the student, and the review page, what is still missing.",
   ]],
   ["Sharing and release", [
+    "The builder has a Notes drawer: notes the makers leave for each other, or for themselves. The notes are saved in the project's file and never reach the public page.",
     "Each project has a private preview link. Anyone holding the link can read the draft and leave a note on any block.",
     "A reader who is signed in is named from the roster. Anyone else types a name. Only the makers and the instructor see the notes.",
     "Nothing appears in the class gallery until Release is pressed on the review page. Take back the release hides every project again.",

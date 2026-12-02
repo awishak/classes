@@ -400,3 +400,21 @@ The older quiz label ("Question") still uses the accent on the wash.
 new block), `&only=chart,poll`, `&click=css:<selector>`, and
 `&drag=Poll&onto=2&drop=1` or `&drag=handle` to act out a drag.
 private/exhibit-builder/test-model.mjs checks the model.
+
+## 2 December 2026, later: the door, his progress door, the notes drawer
+
+Andrew: "you have to make it really easy for students to get in to the builder
+once they can. put a pinned link on the front page. and also always allow me
+to see their progress. also allow them to leave notes for their partner or
+themselves. a notes drawer".
+
+- **The door.** portal/StudentHome.jsx FinalProjectDoor is the bright bar at
+  the top of a student's home, from when the sheet is open to the class until
+  the lock. It shows on his home too.
+- **His progress door.** The same component with `review` is a row on his home
+  that opens the sheet's `?review` page. It stands whether the sheet is open or
+  not. The review row now says how many blocks sit on each page.
+- **Notes.** A Notes button in the builder's top row opens a drawer over the
+  left panel. Notes are `doc.memos`, each `{ id, by, text, done, at }`, merged
+  one by one like sources (model.js mergeDocs) and cut from publicDoc. A dot on
+  the button means a note is still open. He cannot read the notes anywhere yet.

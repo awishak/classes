@@ -26,6 +26,11 @@
 // dragged from the list onto the page and a line shows where the block will
 // land, and a press on a block still adds the block for anyone not dragging.
 // The picked block carries a small bar on the page: drag, up, down, remove.
+//
+// The same day: "allow them to leave notes for their partner or themselves. a
+// notes drawer". Notes opens a drawer over the left panel. A note carries who
+// wrote it and when, can be marked done, and can be removed with Undo. Notes
+// live in the project's file (doc.memos) and merge one by one, like sources.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -239,6 +244,20 @@ const CSS = `
 .xb .ptool button:disabled{opacity:.35;cursor:default}
 .xb .ptool svg{width:17px;height:17px}
 .xb .ptool span svg{stroke-width:3.2}
+.xb .top .row .right{display:flex;align-items:center;gap:12px}
+.xb .drawer{position:absolute;inset:0;z-index:8;background:var(--page);display:flex;flex-direction:column}
+.xb.pre .drawer{position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:760px}
+.xb .drawer .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--ls);flex:none}
+.xb .drawer .dh h3{margin:0;font-size:24px}
+.xb .drawer .dl{flex:1;min-height:0;overflow-y:auto;padding:16px 20px}
+.xb .drawer .df{flex:none;padding:14px 20px 18px;border-top:1px solid var(--lst);background:var(--card)}
+.xb .drawer .df textarea{min-height:72px;margin-bottom:10px}
+.xb .memo{background:var(--card);box-shadow:0 0 0 1px var(--ls);border-radius:16px;padding:14px 16px;margin-bottom:8px}
+.xb .memo .mt{white-space:pre-wrap;overflow-wrap:anywhere}
+.xb .memo.done{background:var(--sunk);box-shadow:none}
+.xb .memo.done .mt{text-decoration:line-through;color:var(--ink2)}
+.xb .memo .mb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px;color:var(--ink2)}
+.xb .memo .mb span{flex:1;min-width:120px}
 .xb .confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
 .xb .confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:xb-fall linear forwards}
 @keyframes xb-fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
@@ -479,6 +498,7 @@ function Builder({ classId, viewer, as }) {
   // over: where the block would land, { i, where }, i the place in the page's blocks and where "view" or "list".
   const [drag, setDrag] = useState(null), [over, setOver] = useState(null);
   const [party, setParty] = useState(0);
+  const [drawer, setDrawer] = useState(false), [memo, setMemo] = useState("");   // the notes drawer, and the note being typed
   const was = useRef(null);
   const docRef = useRef(null), dirty = useRef(false), timer = useRef(null), busy = useRef(false), view = useRef(null), pane = useRef(null);
   docRef.current = doc;
@@ -589,6 +609,15 @@ function Builder({ classId, viewer, as }) {
   const addPage = () => { if (pages.length >= MAX_PAGES) return; const p = newPage(""); change(d => ({ ...d, pagesAt: now(), pages: [...d.pages, p] })); setPage(pages.length); toast("Page added"); };
   const movePage = (i, d) => { const ps = [...pages]; const j = i + d; if (j < 0 || j >= ps.length) return; [ps[i], ps[j]] = [ps[j], ps[i]]; change(x => ({ ...x, pagesAt: now(), pages: ps })); };
   const dropPage = (i) => { const p = pages[i]; change(d => ({ ...d, pagesAt: now(), gone: { ...(d.gone || {}), [p.id]: now() }, pages: d.pages.filter(x => x.id !== p.id) })); setPage(0); toast((p.name || "Page") + " removed", () => change(d => ({ ...d, pagesAt: now() + 1, pages: [...d.pages.slice(0, i), { ...p, at: now() + 1 }, ...d.pages.slice(i)] }))); };
+  // Notes the makers leave for each other, or for themselves.
+  const memos = doc.memos || [];
+  const myAt = (doc.makers || []).indexOf(me);
+  const myName = (doc.names || [])[myAt < 0 ? 0 : myAt] || "";
+  const partners = (doc.names || []).filter((_, i) => i !== (myAt < 0 ? 0 : myAt));
+  const addMemo = () => { const text = memo.trim().slice(0, 600); if (!text || locked) return; const m = { id: "m" + Math.random().toString(36).slice(2, 10), by: myName, text, done: false, at: now() }; change(d => ({ ...d, memosAt: now(), memos: [...(d.memos || []), m].slice(-100) })); setMemo(""); toast("Note added"); };
+  const memoPatch = (id, patch) => change(d => ({ ...d, memos: (d.memos || []).map(m => (m.id === id ? { ...m, ...patch, at: now() } : m)) }));
+  const dropMemo = (m) => { const i = memos.findIndex(x => x.id === m.id); change(d => ({ ...d, memosAt: now(), gone: { ...(d.gone || {}), [m.id]: now() }, memos: (d.memos || []).filter(x => x.id !== m.id) })); toast("Note removed", () => change(d => ({ ...d, memosAt: now() + 1, memos: [...(d.memos || []).slice(0, i), { ...m, at: now() + 1 }, ...(d.memos || []).slice(i)] }))); };
+  const memoList = [...memos.filter(m => !m.done).reverse(), ...memos.filter(m => m.done).reverse()];
   const addSource = () => { const s = newSource(); change(d => ({ ...d, sourcesAt: now(), sources: [...d.sources, s] })); setFresh(s.id); setSel(s.id); toast("Source added"); };
   const dropSource = (s, i) => { change(d => ({ ...d, sourcesAt: now(), gone: { ...(d.gone || {}), [s.id]: now() }, sources: d.sources.filter(x => x.id !== s.id) })); toast("Source removed", () => change(d => ({ ...d, sourcesAt: now() + 1, sources: [...d.sources.slice(0, i), { ...s, at: now() + 1 }, ...d.sources.slice(i)] }))); };
 
@@ -620,7 +649,7 @@ function Builder({ classId, viewer, as }) {
     <div className="side">
       {locked && <div className="lock">The final project closed on {dateSay(FINAL_DUE)}. Here is what you turned in.</div>}
       <div className="top">
-        <div className="row"><a className="back" href={`/${classId}`}>Back to class</a><span className={"saved" + (saved === "Not saved" ? " bad" : "") + (saved === "Saving" ? " busy" : "")} role="status">{saved}</span></div>
+        <div className="row"><a className="back" href={`/${classId}`}>Back to class</a><span className="right"><button type="button" className="btn ghost sm" aria-expanded={drawer} onClick={() => setDrawer(true)}>Notes{memos.some(m => !m.done) && <span className="dot" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "var(--warn)" }} aria-label="There are open notes" />}</button><span className={"saved" + (saved === "Not saved" ? " bad" : "") + (saved === "Saving" ? " busy" : "")} role="status">{saved}</span></span></div>
         <div className="name">{!full ? "Final pre-production document" : doc.headline || "Final project"}</div>
         <div className="due">{(doc.names || []).join(" and ")} · {!full ? "Due" : "Locks"} {dateSay(!full ? OUTLINE_DUE : FINAL_DUE)} {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE) && <span className="left">· {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE)}</span>}</div>
         <div className="meterbar" role="img" aria-label={`${done} of ${list.length} on the checklist`}><i style={{ width: (list.length ? (done / list.length) * 100 : 0) + "%" }} /></div>
@@ -756,6 +785,22 @@ function Builder({ classId, viewer, as }) {
           {at < STEPS.length - 1 && <button type="button" className="btn" onClick={() => goStep(STEPS[at + 1][0])}>Next: {STEPS[at + 1][1]}</button>}
         </div>
       </div>
+      {drawer && <div className="drawer" role="dialog" aria-label="Notes">
+        <div className="dh"><h3>Notes</h3><button type="button" className="btn ghost sm" onClick={() => setDrawer(false)}>Close</button></div>
+        <div className="dl">
+          <p className="say">{partners.length ? <>Notes for you and {partners.join(" and ")}. Leave a to-do, a question, or where you stopped.</> : "Notes to yourself. Leave a to-do, a question, or where you stopped."} Notes never show on your finished page.</p>
+          {memoList.length === 0 && <p className="say">No notes yet.</p>}
+          {memoList.map(m => <div className={"memo" + (m.done ? " done" : "")} key={m.id}>
+            <div className="mt">{m.text}</div>
+            <div className="mb"><span>{m.by || "A maker"}, {new Date(m.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+              {!locked && <><button type="button" className="btn ghost sm" onClick={() => memoPatch(m.id, { done: !m.done })}>{m.done ? "Not done" : "Done"}</button><button type="button" className="btn ghost sm" onClick={() => dropMemo(m)}>Remove</button></>}</div>
+          </div>)}
+        </div>
+        {!locked && <div className="df">
+          <textarea rows={3} value={memo} placeholder="Write a note" aria-label="Write a note" onChange={e => setMemo(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") addMemo(); }} />
+          <button type="button" className="btn" disabled={!memo.trim()} onClick={addMemo}>{GLYPH.plus} Add the note</button>
+        </div>}
+      </div>}
       <Confetti run={party} />
       <div className="toasts" aria-live="polite">{toasts.map(t => <div className={"toast" + (t.back ? " undo" : "")} key={t.id}>{!t.back && <span className="tk">{GLYPH.check}</span>}{t.say}{t.back && <button type="button" className="btn sm" onClick={() => { t.back(); setToasts(x => x.filter(y => y.id !== t.id)); }}>Undo</button>}</div>)}</div>
     </div>

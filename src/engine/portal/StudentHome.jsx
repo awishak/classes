@@ -35,6 +35,8 @@ import { deadlineOf } from "../DueCard.jsx";
 import { SITDOWN_CLASSES, SITDOWN, released, sessionOf, tableOf, sitdownAssignment, linkOf } from "../worktopia/sitdown.js";
 import { SITDOWN2_CLASSES, SITDOWN2, SLOTS, slotFor, whenOf, countdown, sitdown2Href, guideHref } from "../sitdown2/facts.js";
 import { CULTURE_GUIDE_KEY, CULTURE_GUIDE_TITLE } from "../sitdown2/guide.jsx";
+import { FINAL_PROJECT_KEY, FINAL_PROJECT_TITLE } from "../finalproject/model.js";
+import { FINAL_DUE } from "../exhibit/model.js";
 
 // The door to Sit-Down 1, in the classes that hold one, from now until the
 // last sit-down is over. Andrew, 2026-10-15: "how do students reach the
@@ -249,6 +251,29 @@ export function weekWords(config, data) {
   return { n: i >= 0 ? i + 1 : 0, range, topic: next?.week?.topic || "" };
 }
 
+// The door to the final project builder. Andrew, 2026-12-02: "you have to
+// make it really easy for students to get in to the builder once they can.
+// put a pinned link on the front page. and also always allow me to see their
+// progress." A student sees the bright bar from when the sheet is open to the
+// class until the lock. With review, his door to every project's progress,
+// which stands whether the sheet is open or not.
+export function FinalProjectDoor({ config, data, review, now = Date.now() }) {
+  const sheet = localWorksheet(FINAL_PROJECT_KEY);
+  if (!sheet || !listedFor(sheet, config.id)) return null;
+  const base = "/" + config.id + "/worksheets/" + FINAL_PROJECT_KEY;
+  if (review) return (
+    <a className="pt-door pt-focus" href={base + "?review"}>
+      <span className="pt-door-main">
+        <span className="pt-door-name">Final projects: every student's progress</span>
+        <span className="pt-door-say">Each project's checklist, pages, word count and last change, with a link to read the draft.</span>
+      </span>
+      <span className="pt-door-go" aria-hidden="true">Open</span>
+    </a>
+  );
+  if (!openTo(sheet, config.id, data, now) || now > Date.parse(FINAL_DUE)) return null;
+  return <DueBar href={base} name={FINAL_PROJECT_TITLE + ": open the builder"} say={"Locks " + untilWords(Date.parse(FINAL_DUE)) + ". Your work saves as you go."} />;
+}
+
 export function PinBar({ data, go }) {
   const pins = data?.pins || [];
   const pin = pins[pins.length - 1];
@@ -382,6 +407,7 @@ export function StudentHome({ config, data, update, blockOf, section, name, mark
     <div className="pt-body">
       <style>{DOOR_CSS}</style>
       {/* Things to complete first, bright green; then the pin and the quieter doors. */}
+      <FinalProjectDoor config={config} data={data} />
       <StoryPhaseBar config={config} />
       <AudioReviewBar config={config} />
       <StoryDoor config={config} data={data} />

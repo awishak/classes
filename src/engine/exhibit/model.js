@@ -421,6 +421,8 @@ export function mergeDocs(server, incoming) {
   out.pagesAt = Math.max(c.pagesAt || 0, s.pagesAt || 0);
   out.sources = mergeList(c.sources, s.sources, c.sourcesAt, s.sourcesAt, gone);
   out.sourcesAt = Math.max(c.sourcesAt || 0, s.sourcesAt || 0);
+  // The makers' notes to each other, 2026-12-02: each note is its own piece, so two partners writing at once both keep theirs.
+  if (c.memos || s.memos) { out.memos = mergeList(c.memos, s.memos, c.memosAt, s.memosAt, gone); out.memosAt = Math.max(c.memosAt || 0, s.memosAt || 0); }
   // What only the server sets.
   for (const k of ["id", "cls", "makers", "names", "created", "preview", "staff"]) out[k] = s[k];
   return out;
@@ -428,7 +430,7 @@ export function mergeDocs(server, incoming) {
 
 /** What a reader gets: the file without the makers' private parts. */
 export function publicDoc(doc) {
-  const { who, preview, makers, gone, at, topic, part, handed, handedFirst, ...rest } = doc || {};
+  const { who, preview, makers, gone, at, topic, part, handed, handedFirst, memos, memosAt, ...rest } = doc || {};
   for (const k of Object.keys(rest)) if (k.startsWith("q_")) delete rest[k];
   return rest;
 }
