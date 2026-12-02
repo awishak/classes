@@ -406,7 +406,7 @@ export function StudentHome({ config, data, update, blockOf, section, name, mark
             : <p className="pt-quiet">Nothing is waiting on you.</p>}
           {/* Andrew, 2026-10-19: "make it easy for them to get to their assignments." The heading was the only way in, and it did not look like one. */}
           {/* Andrew, 2026-11-09: the recap of their performance has to be easy to find, and in his words. */}
-          <div className="pt-acts"><Btn onClick={() => go("performance")}>My performance so far</Btn><Btn kind="plain" onClick={() => go("assignments")}>All my work</Btn></div>
+          <div className="pt-acts"><Btn onClick={() => go("mygrades")}>My grades</Btn><Btn kind="plain" onClick={() => go("assignments")}>All my work</Btn></div>
         </div>
       </div>
       <QuestionsSection config={config} name={name} profiles={data?.profiles} go={go} />

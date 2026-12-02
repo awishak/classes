@@ -10,7 +10,6 @@
 // ClassApp still owns the session, the data, the decks in front of the site,
 // the preview bar and the top bar; this draws what comes after them.
 
-import { useEffect, useState } from "react";
 import { ThemeStyle } from "../ThemeShell.jsx";
 import { ThemeChrome, ThemeTopper, ThemeStickers, StoryBar, cardStyle } from "../ThemeChrome.jsx";
 import { StudentThread } from "../YouCard.jsx";
@@ -22,7 +21,7 @@ import { PORTAL_CSS } from "./style.js";
 import { I, Io } from "./bits.jsx";
 import { StudentHome, weekWords } from "./StudentHome.jsx";
 import { InstructorHome, InstructorWork, Inbox, ClassFlow } from "./InstructorHome.jsx";
-import { MyWorkPage, ChallengePage, PerformanceSheet } from "./MyWork.jsx";
+import { MyWorkPage, ChallengePage, MyGradesPage } from "./MyWork.jsx";
 import { ClassPage } from "./ClassPage.jsx";
 import { QuestionsPage } from "./Questions.jsx";
 import { SearchPanel } from "./Search.jsx";
@@ -30,10 +29,11 @@ import { SchedulePage } from "./Schedule.jsx";
 import { visibleAssignments } from "./work.js";
 import { assignmentsOf } from "../profileTask.js";
 
-const STUDENT_TITLES = [["schedule", "Schedule"], ["assignments", "My work"], ["class", "Class"]];
+// Andrew, 2026-12-01: My grades is a page and a tab of its own.
+const STUDENT_TITLES = [["schedule", "Schedule"], ["assignments", "My work"], ["mygrades", "My grades"], ["class", "Class"]];
 // Andrew, 2026-10-15: his right pane opens to the class flow.
 const HIS_TITLES = [["flow", "Class flow"], ["schedule", "Schedule"], ["assignments", "My work"], ["messages", "Inbox"], ["class", "Class"]];
-const TAB_ICON = { flow: I.work, schedule: I.cal, assignments: I.work, messages: I.mail, class: I.people };
+const TAB_ICON = { flow: I.work, schedule: I.cal, assignments: I.work, mygrades: I.check, messages: I.mail, class: I.people };
 
 const titleOf = (key, sub, config, data, instructor) => {
   if (key === "assignments" && sub) {
@@ -44,7 +44,7 @@ const titleOf = (key, sub, config, data, instructor) => {
   if (key === "messages" && sub) return nameShown(data, decodeURIComponent(sub));
   const t = (instructor ? HIS_TITLES : STUDENT_TITLES).find(x => x[0] === key);
   if (t) return t[1];
-  return { questions: "Questions", messages: instructor ? "Inbox" : "Messages", more: "More", games: "Games", performance: "My work", profile: "Class", you: "Class" }[key] || key;
+  return { questions: "Questions", messages: instructor ? "Inbox" : "Messages", more: "More", games: "Games", performance: "My grades", profile: "Class", you: "Class" }[key] || key;
 };
 
 export default function PortalShell(p) {
@@ -52,20 +52,16 @@ export default function PortalShell(p) {
     PreviewBar, GameLayer, tickerLines, detailFor, mark, bar, searchOpen, setSearchOpen, roster } = p;
   const instructor = view === "instructor";
   const name = seenAs;
-  const [sheet, setSheet] = useState("");
-  // The home's "My performance so far" button goes to the performance key; the
-  // sheet opens over My work. Andrew, 2026-11-09: "make it easier to find a
-  // student's recap of their performance." Before this the button landed on
-  // My work with the sheet shut.
-  useEffect(() => { if (openKey === "performance") setSheet("performance"); }, [openKey]);
+  // The recap was a sheet over My work, at the performance key. It is the My
+  // grades page now, and the old address still lands there.
   const loading = data === null;
   const d = data || {};
   const section = instructor ? "" : (hasSections(config) ? sectionFor(rosterOf(config, d), name) : "");
   const notice = instructor ? null : (noticeFor(d, name) || {}).text || "";
-  const pageKey = openKey === "performance" ? "assignments" : openKey === "profile" || openKey === "you" ? "class" : openKey;
+  const pageKey = openKey === "performance" ? "mygrades" : openKey === "profile" || openKey === "you" ? "class" : openKey;
 
   // ─── the pages ───
-  const work = (extra) => <MyWorkPage config={config} data={d} update={write} name={name} go={go} view={p.workView} setView={p.setWorkView} onPerformance={() => setSheet("performance")} {...extra} />;
+  const work = (extra) => <MyWorkPage config={config} data={d} update={write} name={name} go={go} view={p.workView} setView={p.setWorkView} onGrades={() => go("mygrades")} {...extra} />;
   const page = (key, sub) => {
     if (loading) return <p className="pt-quiet">Loading.</p>;
     if (key === "more" || key === "games") return detailFor(key);
@@ -81,7 +77,7 @@ export default function PortalShell(p) {
       return detailFor(key);
     }
     if (key === "assignments") return sub ? <ChallengePage config={config} data={d} update={write} name={name} id={sub} go={go} /> : work();
-    if (key === "performance") return work();
+    if (key === "mygrades" || key === "performance") return <MyGradesPage config={config} data={d} name={name} go={go} />;
     if (key === "messages") return work({ view: "flow", initialFilter: "messages" });
     if (key === "class" || key === "profile" || key === "you") return <ClassPage config={config} data={d} update={write} setPhoto={ctx.setPhoto} name={name} go={go} columns={isDesktop ? 3 : 2} />;
     if (key === "questions") return <QuestionsPage config={config} name={name} profiles={d.profiles} />;
@@ -115,7 +111,6 @@ export default function PortalShell(p) {
     </div>
   );
   const searchPanel = <SearchPanel config={config} data={d} name={name} blockOf={ctx.blockOf} instructor={instructor} go={(k) => { setSearchOpen(false); go(k); }} onClose={() => setSearchOpen(false)} />;
-  const sheets = sheet === "performance" ? <PerformanceSheet config={config} data={d} name={name} go={go} onClose={() => setSheet("")} /> : null;
   const titles = instructor ? HIS_TITLES : STUDENT_TITLES;
   const tabs = (
     <nav className="pt-tabs" aria-label="Main">
@@ -161,7 +156,6 @@ export default function PortalShell(p) {
             </div>
           </div>
         </div>
-        {sheets}
       </div>
     );
   }
@@ -184,7 +178,6 @@ export default function PortalShell(p) {
         )}
       </div>
       {tabs}
-      {sheets}
     </div>
   );
 }

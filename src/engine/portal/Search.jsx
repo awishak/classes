@@ -21,7 +21,7 @@ export function searchIndex(config, data, name, blockOf, instructor) {
   const page = (title, sub, to, k) => out.push({ kind: "Page", title, sub, to, k: lc(k + " " + title) });
   page("Schedule", "Every week of the quarter", "schedule", "schedule week class days readings");
   page("My work", "Flow and list", "assignments", "my work assignments challenges submit due homework projects");
-  page("My performance", "Your grade on each challenge", "performance", "grades grade performance marks score");
+  page("My grades", "Your grade on each challenge", "mygrades", "grades grade performance marks score");
   page("Class", "The roster", "class", "class roster classmates people students");
   page("Questions", "Ask, and read what was asked", "questions", "questions ask faq");
   if (!instructor) page("My profile", "Edit profile", "profile", "my profile edit profile photo motto me card");

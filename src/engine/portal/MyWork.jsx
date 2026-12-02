@@ -2,8 +2,8 @@
 //
 // Flow is the conversation between the student and Dr. Ishak, newest first,
 // with the challenge they still owe pinned on top. List is every challenge in
-// due order. My performance is a sheet: three counts and every challenge with
-// its own word, each row opening that challenge. A challenge's own page is its
+// due order. My grades is a page of its own (MyGradesPage, below): every
+// graded challenge with its grade and his comment. A challenge's own page is its
 // state card at the top (the instructions in full before the work goes in,
 // folded after), the box to write, and everything said about that one piece,
 // newest first, Dr. Ishak on the right.
@@ -15,7 +15,7 @@ import { useState, useEffect } from "react";
 import { genId } from "../../utils.jsx";
 import { feedOf } from "../AssignmentCards.jsx";
 import { deletePatch } from "../AssignmentsCard.jsx";
-import { markSeen, regradeOf, alive } from "../grades.js";
+import { markSeen, regradeOf, alive, toHtml } from "../grades.js";
 import { isProfileTask } from "../profileTask.js";
 import { isCheckin } from "../checkins.js";
 import { CheckinForm } from "../CheckinCard.jsx";
@@ -26,6 +26,7 @@ import { visibleAssignments, workOf, unseenOf, nextOwedOf, counts, flowOf, FLOW_
 import { worksheetOf } from "../worksheetSubmits.js";
 import { MySheet } from "../WorksheetPage.jsx";
 import { useSession } from "../session.js";
+import { RichComment } from "../RichComment.jsx";
 import { rosterOf } from "../roster.js";
 import { isLurker } from "../sections.js";
 import { usePhotos } from "../photos.js";
@@ -170,7 +171,7 @@ export function Composer({ config, update, name, placeholder, meeting = true }) 
 }
 
 // ─── the page ───
-export function MyWorkPage({ config, data, update, name, go, view, setView, onPerformance, initialFilter }) {
+export function MyWorkPage({ config, data, update, name, go, view, setView, onGrades, initialFilter }) {
   const [filter, setFilter] = useState(initialFilter || "all");
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("all");
@@ -184,7 +185,7 @@ export function MyWorkPage({ config, data, update, name, go, view, setView, onPe
         <button type="button" role="tab" aria-selected={view === "flow"} className={view === "flow" ? "on" : ""} onClick={() => setView("flow")}>Flow</button>
         <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => setView("list")}>List</button>
       </div>
-      <Btn onClick={onPerformance}>My performance so far</Btn>
+      <Btn onClick={onGrades}>My grades</Btn>
     </div>
   );
 
@@ -259,45 +260,67 @@ export function MyWorkPage({ config, data, update, name, go, view, setView, onPe
   );
 }
 
-// ─── My performance, a sheet ───
-export function PerformanceSheet({ config, data, name, go, onClose }) {
-  const c = counts(config, data, name);
+// ─── My grades, a page ───
+//
+// Andrew, 2026-12-01: students "are asking about their grades", and the recap
+// was a sheet behind a second button on My work. "My grades should be good
+// for now ... both classes. doesn't need to be printed but should look nicely
+// organized." So it is a page with its own address (/<class>/mygrades) and
+// its own tab. What is graded comes first, in the order the challenges came
+// due, each with its grade, how late it was and his comment in full, nothing
+// folded. What was missed is next, and what is not graded yet is last. No
+// grade so far and no counts: he wants to think about projections first.
+const zeroed = (g) => !!g && (g.score === 0 || g.bucket === "nosub" || g.bucket === "notsubmitted");
+function GradeBlock({ asg, st, said, onOpen }) {
+  const low = zeroed(st.grade);
+  return (
+    <article className="pt-grade">
+      <div className="pt-gradeTop">
+        <button type="button" className="pt-gradeT pt-focus" onClick={onOpen}>{asg.title}<span className="pt-chev" aria-hidden="true">›</span></button>
+        <span className={"pt-gradeG" + (low ? " low" : "")}>{st.letter}</span>
+      </div>
+      <p className="pt-when off"><span>{[asg.due ? "Due " + dueWords(asg.due, asg.dueTime) : "", st.late ? st.lateText : ""].filter(Boolean).join(" · ")}</span>{asg.weight ? <Gm>{asg.weight}%</Gm> : null}</p>
+      {st.grade?.html ? <RichComment html={st.grade.html} /> : null}
+      {said.map(e => <RichComment key={e.id} html={e.html || toHtml(e.text)} />)}
+    </article>
+  );
+}
+// Andrew's words, 2026-12-01, in his order.
+const GRADE_DEFS = [
+  ["F", "Failing work that does not meet any requirements."],
+  ["D", "Work that meets some requirements but not all."],
+  ["C", "Work that meets requirements."],
+  ["B", "Work that exceeds requirements."],
+  ["A", "Work that is exemplary."],
+];
+
+export function MyGradesPage({ config, data, name, go }) {
   const unseen = unseenOf(config, data, name);
   const rows = visibleAssignments(config, data).map(asg => ({ asg, st: workOf(config, data, asg, name, unseen) }));
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const open = (aid) => go("assignments/" + aid);
+  const graded = rows.filter(r => r.st.state === "graded");
+  const missed = rows.filter(r => r.st.state === "missed");
+  const rest = rows.filter(r => r.st.state !== "graded" && r.st.state !== "missed");
+  // What he said on a challenge after its grade went out.
+  const saidOn = (r) => r.st.grade ? alive(data?.assignmentLog?.[r.asg.id]?.[name]).filter(e => e.type === "comment" && e.from !== "student" && e.ts > r.st.grade.ts) : [];
+  const group = (label, rs) => rs.length ? (
+    <div className="pt-day"><Sec name={label} /><div className="pt-stack">
+      {rs.map(r => <WorkRow key={r.asg.id} asg={r.asg} st={r.st} config={config} onOpen={() => open(r.asg.id)} />)}
+    </div></div>
+  ) : null;
   return (
-    <div className="pt-scrim" onClick={onClose}>
-      <div className="pt-sheet pt-root" role="dialog" aria-label="My performance so far" onClick={e => e.stopPropagation()}>
-        <div className="pt-handle" />
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="pt-secSub" style={{ color: "var(--ca-accent-ink)" }}>My performance so far</span>
-            <h3 className="pt-h1" style={{ fontSize: 26 }}>{name}</h3>
-          </div>
-          <button type="button" className="pt-close pt-focus" onClick={onClose} aria-label="Close">{I.x(18)}</button>
-        </div>
-        <div className="pt-tiles">
-          <div className="pt-tile"><span className="pt-tileN">{c.graded}</span><span className="pt-tileL">Graded</span></div>
-          <div className="pt-tile"><span className="pt-tileN">{c.todo}</span><span className="pt-tileL">To do</span></div>
-          <div className="pt-tile"><span className="pt-tileN">{c.missed}</span><span className="pt-tileL">Missed</span></div>
-        </div>
-        <div className="pt-grades">
-          {rows.map(({ asg, st }) => (
-            <button type="button" key={asg.id} className="r pt-focus" onClick={() => { onClose(); go("assignments/" + asg.id); }}>
-              <span className="w">{asg.weight ? asg.weight + "%" : ""}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{asg.title}</span>
-              <span className="g">
-                {st.letter ? <span className="pt-gpill done">{st.letter}</span> : st.state === "ongoing" ? <span className="pt-gpill off">Ongoing</span> : null}
-                <span className="pt-chev" aria-hidden="true">›</span>
-              </span>
-            </button>
-          ))}
-        </div>
+    <div className="pt-body" style={{ gap: 24 }}>
+      <div className="pt-scale">
+        <p>In this course and most others, this is how grades are defined.</p>
+        <dl>{GRADE_DEFS.map(([g, w]) => <div key={g}><dt>{g}</dt><dd>{w}</dd></div>)}</dl>
       </div>
+      {graded.length ? (
+        <div className="pt-day"><Sec name="Graded" /><div className="pt-stack" style={{ gap: 12 }}>
+          {graded.map(r => <GradeBlock key={r.asg.id} asg={r.asg} st={r.st} said={saidOn(r)} onOpen={() => open(r.asg.id)} />)}
+        </div></div>
+      ) : null}
+      {group("Missed", missed)}
+      {group("Not graded yet", rest)}
     </div>
   );
 }
