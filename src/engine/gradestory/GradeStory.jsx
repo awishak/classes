@@ -87,7 +87,7 @@ function Spread({ which, source, splits = SPLITS }) {
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">{split ? KIND[which] + " " + end : "Distribution of " + KIND[which].toLowerCase()}</h2>
+        <h2 className="gs-q">{split ? KIND[which] + " " + end : "Distribution of " + (/^(s2|guide|scout)$/.test(which) ? KIND[which] : KIND[which].toLowerCase())}</h2>
         <div className="gs-controls">
           <Pills label="Split the bars" value={split} onPick={setSplit} items={[[null, "Everyone"], ...splits.map(s => [s[0], s[1]])]} />
           <Pills label="Letters" value={scale} onPick={setScale} items={[["full", "A, A-, B+"], ["five", "A, B, C, D, F"]]} />
@@ -158,7 +158,7 @@ function ByFive({ which = "audio", list = THE_FIVE, title, source }) {
 
 // The same drawing for any set of groups: a row a group, its students as dots
 // under the letters, the average at the end. Tones run from green down to red.
-const TONES = { 3: [5, 3, 0], 4: [5, 4, 2, 0] };
+const TONES = { 2: [5, 1], 3: [5, 3, 0], 4: [5, 4, 2, 0] };
 // `choices` puts pills over the chart, each its own set of rows: [id, the pill,
 // the rows, words added to the statement].
 function Strips({ title, rows: given, choices, source, which = "audio" }) {
@@ -292,7 +292,7 @@ const WHENS = [[-168, "1 week early"], [-24, "1 day early"], [-6, "6 hours early
 const STORIES_3 = [["audio", "Audio story"], ["visual", "Visual story"]];
 // A steady nudge sideways inside a letter's column, so dots do not stack.
 const nudge = (i, k) => (((i * 37 + k * 17) % 21) / 20 - 0.5) * 0.66;
-function Scatter({ stories: STORIES = STORIES_3, what = "stories", source }) {
+function Scatter({ stories: STORIES = STORIES_3, what = "stories", source, proper = false }) {
   const D = useCounts();
   const [show, setShow] = useState("both");
   const H = 720, lo = squeeze(-330), hi = squeeze(900);
@@ -302,7 +302,7 @@ function Scatter({ stories: STORIES = STORIES_3, what = "stories", source }) {
   return (
     <figure className="gs-fig">
       <div className="gs-panel">
-        <h2 className="gs-q">Time submitted and grade, {(show === "both" ? STORIES : STORIES.filter(st => st[0] === show)).map(st => st[1].charAt(0).toLowerCase() + st[1].slice(1)).join(" and ")}</h2>
+        <h2 className="gs-q">Time submitted and grade, {(show === "both" ? STORIES : STORIES.filter(st => st[0] === show)).map(st => (proper ? st[1] : st[1].charAt(0).toLowerCase() + st[1].slice(1))).join(" and ")}</h2>
         <div className="gs-controls">
           <Pills label="Which story" value={show} onPick={setShow} items={[["both", "Both"], ...STORIES]} />
         </div>
@@ -353,7 +353,51 @@ export function Story3() {
   );
 }
 
-const STORY = { comm3: Story3 };
+// COMM 118's charts. Andrew, 2026-12-01: "can do some similar stuff with comm
+// 118. make me like 20 charts, similar in nature." The graded pieces are
+// Sit-Down 2, the Culture Guide written for it, and the Scouting Report.
+const FOUR_118 = ["Culture Guide on time", "Class readings on every concept", "Weekly Challenge 1 Complete", "Six or more of the seven smaller challenges Complete"];
+const SPLITS_118 = [
+  ["readEvery", "No class readings on every concept", "for guides with class readings on every concept versus not"],
+  ["readAny", "Outside sources only", "for guides that use the class readings versus outside sources only"],
+  ["guideOn", "Guide late", "for Culture Guides on time versus late"],
+  ["wc1", "Weekly Challenge 1 not Complete", "for Weekly Challenge 1 Complete versus not"],
+  ["all4", "All four", "for students who did all four versus students who missed at least one", "did"],
+];
+const GROUPS_118 = [["guide", "The guide"], ["quarter", "The quarter"], ["who", "The class"]];
+export function Story118() {
+  const D = useCounts();
+  const src = "COMM 118 gradebook, " + D.all.n + " students who met for Sit-Down 2. Two students who have not met are not shown";
+  const read = src + ". How a guide used the class readings is from a read of each guide";
+  const notes = { guide: read, quarter: src, who: "COMM 118 gradebook and student profiles, " + D.all.n + " students who met for Sit-Down 2" };
+  const seven = "The seven smaller challenges: four weekly challenges, Concepts in Team Communication, the Week 4 check-in, final project preferences. Complete means all there and on time.";
+  return (
+    <>
+      <Spread which="s2" splits={SPLITS_118} source={read} />
+      <ByFive which="s2" list={FOUR_118} title="If you did all four of these, what is your average Sit-Down 2 grade?" source={read} />
+      <Gaps which="s2" groups={GROUPS_118} notes={notes} title="Difference between average Sit-Down 2 grades for students who did each thing and students who did not" />
+      <Strips which="s2" title="Sit-Down 2 grades by the grade on the Culture Guide" rows={D.strips.byGuide} source={src} />
+      <Strips which="s2" title="Sit-Down 2 grades by how the Culture Guide used the class readings" rows={D.strips.byRead} source={read} />
+      <Strips which="s2" title="Sit-Down 2 grades by how many of the seven smaller challenges are Complete" rows={D.strips.bySmall} source={src} />
+      <Strips which="s2" title="Sit-Down 2 grades by the mark on Weekly Challenge 1" rows={D.strips.byWc1} source={src} />
+      <Strips which="s2" title="Sit-Down 2 grades by the length of the Culture Guide" rows={D.strips.byLength} source={src} />
+      <Counts which="s2" title="How many students did the work, and their average Sit-Down 2 grade" list={seven} source={"COMM 118 gradebook, " + D.everyone.n + " students"} />
+      <Spread which="guide" splits={SPLITS_118} source={read} />
+      <ByFive which="guide" list={FOUR_118} title="If you did all four of these, what is your average Culture Guide grade?" source={read} />
+      <Gaps which="guide" groups={GROUPS_118} notes={notes} title="Difference between average Culture Guide grades for students who did each thing and students who did not" />
+      <Strips which="guide" title="Culture Guide grades by how the guide used the class readings" rows={D.strips.byRead} source={read} />
+      <Strips which="guide" title="Culture Guide grades for guides on time versus late" rows={D.strips.byOnTime} source={src} />
+      <Strips which="guide" title="Culture Guide grades by how many of the seven smaller challenges are Complete" rows={D.strips.bySmall} source={src} />
+      <Strips which="guide" title="Culture Guide grades by the mark on Weekly Challenge 1" rows={D.strips.byWc1} source={src} />
+      <Strips which="guide" title="Culture Guide grades by the length of the guide" rows={D.strips.byLength} source={src} />
+      <Counts which="guide" title="How many students did the work, and their average Culture Guide grade" list={seven} source={"COMM 118 gradebook, " + D.everyone.n + " students"} />
+      <Spread which="scout" splits={[["scoutOn", "Late", "for on-time submissions versus late submissions"]]} source={"COMM 118 gradebook, " + total(D.all.scout) + " Scouting Report grades"} />
+      <Scatter proper stories={[["scout", "Scouting Report"], ["guide", "Culture Guide"]]} what="handed in" source="COMM 118 gradebook and hand-in times. One dot is one piece of work. Work never handed in on the site is not shown" />
+    </>
+  );
+}
+
+const STORY = { comm3: Story3, comm118: Story118 };
 export function StoryPage({ id, data }) {
   const Story = STORY[id];
   return (

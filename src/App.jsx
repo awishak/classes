@@ -336,8 +336,9 @@ export default function App() {
   const asr = path.match(/^\/(comm3|comm999)\/audio-stories\/?$/);
   if (asr && ENGINE[asr[1]]) return <ClassmatesAudio config={ENGINE[asr[1]]} />;
   // The class's grades as a visual story, for the projector: /comm3/how-to-do-well.
-  if (/^\/comm3\/how-to-do-well\/?$/.test(path)) {
-    return <InstructorGate what="COMM 3 grades story"><InstructorBar config={ENGINE.comm3} always><GradeStory config={ENGINE.comm3} /></InstructorBar></InstructorGate>;
+  const gst = path.match(/^\/(comm3|comm118)\/how-to-do-well\/?$/);
+  if (gst && ENGINE[gst[1]]) {
+    return <InstructorGate what={ENGINE[gst[1]].code + " grades story"}><InstructorBar config={ENGINE[gst[1]]} always><GradeStory key={gst[1]} config={ENGINE[gst[1]]} /></InstructorBar></InstructorGate>;
   }
   // Who reviewed which audio story, for the instructor: /comm3/audio-reviews.
   const asw = path.match(/^\/(comm3|comm999)\/audio-reviews\/?$/);
