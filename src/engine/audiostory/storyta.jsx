@@ -232,8 +232,10 @@ export function TaCard({ ta, s, say = null }) {
           <span className="ata-said" role="status">{ta.said}</span>
         </div>
       </div>
-      {flags}
-      <div><h4 className="ata-h4">Comment</h4><Comment s={s} c={c} notice={notice} say={say} link={ta.link} /></div>
+      <div className="ata-two">
+        {flags}
+        <div><h4 className="ata-h4">Comment</h4><Comment s={s} c={c} notice={notice} say={say} link={ta.link} /></div>
+      </div>
       <details className="aic-fold">
       <summary className="pt-focus">Behind the grade</summary>
       <div className="ata-detail ata-in">
@@ -581,6 +583,9 @@ const CSS = `
 .ata-card{display:flex;flex-direction:column;gap:18px;min-width:0;color:${T.primary}}
 .ata-top{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
 .ata-top .ata-hd{margin:0;flex:1 1 300px}
+.ata-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px 40px;align-items:start}
+.ata-two .ata-note{max-width:none}
+@media (max-width:860px){.ata-two{grid-template-columns:1fr}}
 .ata-parts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .ata-part{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:${T.primary}}
 .ata-in{margin-top:0;border-top:0;padding-top:0}

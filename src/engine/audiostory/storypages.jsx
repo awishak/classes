@@ -18,6 +18,7 @@ import { idOf } from "../roster.js";
 import { gameClient } from "../gameClient.js";
 import { localWorksheet, openTo } from "../localWorksheets.js";
 import { useClassState } from "../store.js";
+import { usePhotos, useWithPhotos } from "../photos.js";
 import { StudentLink } from "../StudentPage.jsx";
 import { Shell as PageShell, StudentPicker, pickedStudent, pickStudent, useInstructorRead } from "./control.jsx";
 import { ReadPanel, ReadSummary, Compare, Bars, Timeline, REVIEW_CSS } from "./prepages.jsx";
@@ -83,7 +84,11 @@ export function AudioStoryReview({ config, worksheetKey = AUDIO_STORY_KEY, roste
   // on two separate pages. i want you to keep the structure of the cards per
   // person, make the grades bigger, incorporate the TA stuff."
   const taAll = useTa(config);
-  const [data] = useClassState(config.storageKey);
+  // Students' pictures live in their own row; without them every face on
+  // this page was initials. Andrew, 2026-12-01: "show me their avatars."
+  const [stored] = useClassState(config.storageKey);
+  const [photos] = usePhotos(config.storageKey);
+  const data = useWithPhotos(stored, photos);
 
   useEffect(() => {
     let alive = true;
@@ -236,7 +241,7 @@ function StoryList({ config, data, people, byEmail, read, onPick, ta = null }) {
     const flags = flagsWith(r.flags.filter(f => !/^Story (submitted late|not submitted)/.test(f)), r.mark);
     return (
       <div key={r.id} className={"pt-row link " + tint}>
-        <Face config={config} data={data} name={r.name} size={40} />
+        <Face config={config} data={data} name={r.name} size={56} />
         <div className="ata-rowmain">
         <button type="button" className="pt-main pt-focus" onClick={() => onPick(r.id)}>
           <span className="pt-title">{r.name}</span>
@@ -310,7 +315,7 @@ function Row({ config, data = null, student, email, link, sheet, urls, due, past
     <article className={"pt-row aic-card" + (sheet?.submitted_at ? "" : " due")}>
       <div className="aic-head">
         <div className="aic-who">
-          {student ? <Face config={config} data={data} name={student.name} size={40} /> : null}
+          {student ? <Face config={config} data={data} name={student.name} size={88} /> : null}
           <div className="pt-main">
             <p className="pt-title">{student ? <StudentLink config={config} student={student} /> : email}</p>
             <p className={"pt-when " + tint}><span>{say}</span>{flags.map(f => <span key={f} className="pt-gpill late">{f}</span>)}</p>
