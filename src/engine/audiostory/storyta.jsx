@@ -104,7 +104,7 @@ const noticeOf = (s, m, w, due) => {
   const clean = over(moved ? c.dir : "A"), b = over(c.dir), steps = [];
   let cur = clean;
   const add = (h, say, tail, after) => { steps.push({ h, say, tail, from: cur, after }); cur = after; };
-  const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. Your story has " + (n ? "one source that counts. " + ONE_SOURCE : "none. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
+  const sources = (after) => add("Sources", "The directions asked for sources that count: academic work, news reporting, a record, or a person. " + (n ? "Your story has one source that counts. " + ONE_SOURCE : "There are no sources. A story cannot be above a B- with no sources."), n ? "With one source" : "With no sources", after);
   const late = (after) => add("Late", "Your story came in " + s.handed + ". It was due " + due + ". A late assignment is supposed to be capped at 50%, which is an F. I lowered your grade by this guideline instead: 30 minutes or less is no change, up to one day is one letter down, more than one day is two letters down.", "With the late lowering", after);
   if (short) add("Length", "The directions asked for at least three minutes. Your story runs " + mmss(s.secs) + ".", "", over(moved ? c.dir : (s.base && s.base.dir) || c.dir));
   if (pre) {
@@ -234,6 +234,11 @@ function Comment({ s, c, notice, say, link, brief = false }) {
   const lines = { sound: [], story: [], dir: dirSay(s), work: workSay(s) };
   return (
     <div className="ata-note">
+      {/* The explanation leads when a grade was lowered. Andrew, 2026-12-01:
+          "the whole red section of, like, flags ... Here is an explanation of
+          your grade ... I want you to put that up top for students who have
+          flags." */}
+      {notice ? <div className="ata-flagged"><h4 className="ata-h4 ata-flagh">Flags</h4><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4 ata-flagp">{x.h}</h4><p>{x.text}</p></div>)}</div> : null}
       {/* His own words about this story, as a block ahead of the lists. Andrew,
           2026-12-01: "you need to give a larger block of info up top, don't leave
           everything for the bullet points. also, change all bullet points to
@@ -241,7 +246,6 @@ function Comment({ s, c, notice, say, link, brief = false }) {
       {say && say.top ? String(say.top).split("\n\n").map(x => <p key={x}>{x}</p>) : null}
       {say && say.liked && say.liked.length ? <div><h4 className="ata-h4">Things I liked</h4><ol className="ata-ul">{say.liked.map(x => <li key={x}>{x}</li>)}</ol></div> : null}
       {say && say.work && say.work.length ? <div><h4 className="ata-h4">Things I'll encourage you to work on</h4><ol className="ata-ul">{say.work.map(x => <li key={x}>{x}</li>)}</ol></div> : null}
-      {notice ? <div className="ata-flagged"><h4 className="ata-h4 ata-flagh">Flags</h4><p>{NOTICE_OPEN}</p>{notice.map(x => <div key={x.h}><h4 className="ata-h4 ata-flagp">{x.h}</h4><p>{x.text}</p></div>)}</div> : null}
       {brief ? null : PARTS.map(([k, t]) => <div key={k}><h4 className="ata-h4">{t}: {c[k]}</h4>{lines[k].map(x => <p key={x}>{x}</p>)}</div>)}
       {notice ? <p><a className="pt-focus" href={link}>Meet with me</a></p> : null}
     </div>
