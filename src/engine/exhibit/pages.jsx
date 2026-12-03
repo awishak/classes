@@ -197,6 +197,7 @@ export function ExhibitReview({ config, roster = [] }) {
   const chosen = menu.find(m => m.id === who) || menu.find(m => m.status === "Waiting on you") || null;
   const base = `/${config.id}/worksheets/final-project`;
   return <Shell config={config}>
+    <style>{".aic .pt-meta,.aic .pt-sub,.aic .pt-quiet{font-size:16px;color:var(--text-primary)}"}</style>
     <div className="pt-stack">
       <h1 className="pt-h1">{config.code} final projects</h1>
       <p className="pt-sub">Pre-production due {stamp(OUTLINE_DUE)}. Locks {stamp(FINAL_DUE)}. {cards.length} started{notStarted.length ? `, ${notStarted.length} not started` : ""}. {got.released ? "Released to the gallery." : "Not released."}</p>

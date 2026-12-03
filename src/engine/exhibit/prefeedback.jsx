@@ -91,6 +91,14 @@ export function PreCard({ fb, headline = "", fixed = false }) {
 // is that page's, and no line is written in the secondary ink.
 const PR_CSS = `
 .pr-faces{display:flex;gap:8px}
+.pr .afb-card{max-width:860px}
+.pr .afb-from{margin:0}
+.pr-grades{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pr-who{font-size:17px;font-weight:700;margin-right:4px}
+.pr-g{box-shadow:0 0 0 1.5px currentColor;display:inline-flex;align-items:center;gap:10px;min-height:36px;padding:0 14px;border-radius:999px;font-size:16px;font-weight:500;background:var(--pt-done);color:var(--pt-done-ink)}
+.pr-g b{font-weight:700;font-size:17px}
+.pr-g.mid{background:var(--pt-due);color:var(--pt-due-ink)}
+.pr-g.low{background:var(--pt-late);color:var(--pt-late-ink)}
 .pr .apr-bars thead th,.pr .apr-bars caption{font-size:16px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-primary)}
 .pr .apr-v{font-size:16px}
 .pr .apr-row .apr-main label{display:flex;flex-direction:column;gap:6px;font-size:16px;font-weight:600;color:var(--text-primary)}
@@ -110,6 +118,7 @@ function marked(text, picks) {
   if (at < s.length) out.push(s.slice(at));
   return out;
 }
+const toneOf = (letter) => { const l = String(letter || "").trim().toLowerCase(); return /^a|^complete$/.test(l) ? "" : /^[bc]|late/.test(l) ? "mid" : "low"; };
 const stamp =(t) => (t ? new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const FIELD_SAY = { headline: "Headline", summary: "Summary", topic: "Topic", way: "Kind of project", part: PART_SAY, pages: "Pages" };
 
@@ -127,7 +136,7 @@ function changedSince(c, read) {
 /** Claude's read of one team, his notes and calls, and the two presses. Sits above the team's work on the review page. */
 export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {}, approved, onDone, children }) {
   const [pre, setPre] = useState(saved || {});
-  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
+  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [edit, setEdit] = useState(false);
   const [grade, setGrade] = useState(saved?.grade || gradeFor(c.handedFirst || c.handed, OUTLINE_DUE));
   const timer = useRef(null), waiting = useRef({});
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -152,7 +161,7 @@ export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {},
   const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Submitted " + stamp(c.handed) + ", waiting on you" : "Started, not submitted";
   return (
     <article className={"pt-row aic-card pr" + (approved ? "" : " due")}>
-      <style>{REVIEW_CSS + PR_CSS}</style>
+      <style>{REVIEW_CSS + FEEDBACK_CSS + PR_CSS}</style>
       <div className="aic-head">
         <div className="aic-who">
           <span className="pr-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={56} />)}</span>
@@ -171,15 +180,26 @@ export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {},
         <h2 className="apr-rt">{c.headline || "No headline yet"}</h2>
         {c.summary ? <blockquote className="apr-quote">{"“"}{marked(c.summary, read?.hl)}{"”"}</blockquote> : <p className="apr-say"><b>No summary yet.</b></p>}
       </div>
+      {/* Andrew, 2026-12-03: "give me your 3 pieces of advice up top like last
+          time," drawn the way the team will read them, and "when i ask for
+          grades, make them easy to read pills." */}
+      <div className="apr-own">
+        <div className="afb-card">
+          <div className="afb-from">
+            <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Claude's advice, a draft"}</h3>
+            <NoteBody note={workOf(read, pre) || "Nothing drafted yet."} />
+          </div>
+        </div>
+        <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the advice"}</Chip></div>
+        {edit ? <textarea aria-label="Things to work on" className="apr-note pt-focus" rows={8} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} /> : null}
+      </div>
       <div className="apr-own">
         <h3 className="apr-pl">Grades so far</h3>
-        {names.map(n => <p className="apr-say" key={n}><b>{n}.</b> {(grades[n] || []).length ? grades[n].map(g => g.title + " " + g.letter).join("; ") : "None released."}</p>)}
+        {names.map(n => <div className="pr-grades" key={n}><span className="pr-who">{n}</span>{(grades[n] || []).length ? grades[n].map((g, i) => <span className={"pr-g " + toneOf(g.letter)} key={i}>{g.title} <b>{g.letter}</b></span>) : <span className="pr-ink">None released.</span>}</div>)}
       </div>
       <div className="apr-notes">
         <label className="apr-pl" htmlFor={"pr-note-" + c.id}>{"Your notes for " + first}</label>
         <textarea id={"pr-note-" + c.id} className="apr-note pt-focus" rows={4} value={pre.note || ""} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, note: v })); later({ note: v }); }} />
-        <label className="apr-pl" htmlFor={"pr-work-" + c.id}>{"Things to work on" + (typeof pre.work === "string" ? "" : ", my draft")}</label>
-        <textarea id={"pr-work-" + c.id} className="apr-note pt-focus" rows={7} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} />
       </div>
       {read ? (
         <div className="apr-read">

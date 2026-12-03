@@ -511,6 +511,14 @@ Claude's memory, `final-pre-review`); the ones that set a rule are quoted in
   parts of it ... but i want to see their words." The card opens with the
   headline and the summary as written; `read.hl` is a list of phrases, word
   for word from the summary, that Claude marks. Every new read needs `hl`.
+- **The template is written down:** `src/engine/REVIEWS.md`, at his word
+  ("you need to stick to a template every time we do this"). The same hour:
+  Claude's three pieces of advice sit at the top of the card, drawn as the
+  team will read them, with an Edit chip; grades so far are pills; the
+  page's quiet lines are in the main ink; and the drafts were rewritten to
+  be "encouraging and directive ... and clear". He will give his suggestions
+  as the transcript of an audio clip; Claude files them through `op: "pre"`
+  (no script for that yet).
 - **Picking this up on another machine.** `git pull`. The reads are in the
   bucket (`exhibits/<class>/_read.json`), so the page works anywhere. The
   working copies (`~/Projects/final-pre-grading/<class>/claude-read.json`) and
