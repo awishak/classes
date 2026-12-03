@@ -49,7 +49,7 @@ for (const [id, r] of Object.entries(mine)) {
     for (const name of c.list || []) if (!p.pages.some(g => flat(g.name) === flat(name))) { console.error(id + " " + k + ": no page named " + name); bad++; }
   }
   // Every optional source line (workFrom per thing to work on, mine.from, sourcesFrom) is their words too.
-  for (const [say, q] of [...(r.workFrom || []).map((q, i) => ["workFrom " + (i + 1), q]), ["mine.from", r.mine?.from], ["sourcesFrom", r.sourcesFrom]]) if (q && !words.includes(flat(q))) { console.error(id + " " + say + ": not in their words: " + q); bad++; }
+  for (const [say, q] of [...(r.workFrom || []).flatMap((q, i) => [].concat(q || []).map(x => ["workFrom " + (i + 1), x])), ...[].concat(r.mine?.from || []).map(x => ["mine.from", x]), ...[].concat(r.sourcesFrom || []).map(x => ["sourcesFrom", x])]) if (q && !words.includes(flat(q))) { console.error(id + " " + say + ": not in their words: " + q); bad++; }
   if (!["good", "work", "none"].includes(r.sources)) { console.error(id + ": sources has to be good, work or none"); bad++; }
   reads[id] = { ...r, at: Date.now(), handed: p.handed || 0, snap: snapOf(p) };
   console.log(id + ": " + Object.entries(r.checks).map(([k, c]) => k + (c.ok ? " yes" : " could")).join(", ") + "; sources " + r.sources + "; " + (r.work || []).length + " things to work on");

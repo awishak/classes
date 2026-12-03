@@ -40,7 +40,9 @@ final pre-production review (`exhibit/pages.jsx` ExhibitReview, with
 
 1. **Overview.** Faces big, the name big, then labeled facts with the value
    in a chip: "Submitted:" the time and the late clock; "Status:" where the
-   work stands; "Past performance:" his five words from the Summary tab (All
+   work stands; "Health check:" (his name; never "past performance") beside
+   each student's own face and name, two students side by side, in his five
+   words from the Summary tab (All
    great, All good, Fine, Worried, Should drop), never a letter and no list
    of past grades (he took "Grades so far" out). The right side holds the grade: "Proposed:"
    in a menu he can change, one line of why, then the presses.
@@ -66,7 +68,7 @@ A press on a drawer line scrolls there smoothly.
   table and the summary line is a press that pops up what the student wrote:
   the question and their answer, the quoted phrase marked. "Everything you
   say in TA feedback or in the table should be sourced from their work."
-- **The past performance chip opens a grade report:** the status, the reason
+- **The health check chip opens a grade report:** the status, the reason
   for it, and every assignment with its grade.
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like

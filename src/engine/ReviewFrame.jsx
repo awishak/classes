@@ -88,7 +88,7 @@ export const PERF_TONE = { great: "ok", good: "ok", fine: "mid", worried: "low",
 const CELL_TONE = { great: "ok", good: "ok", ok: "mid", bad: "low" };
 
 /**
- * The past performance chip. Andrew, 2026-12-03: "that chip should be
+ * The health check chip (his name for it; it was "past performance" for an hour). Andrew, 2026-12-03: "that chip should be
  * clickable with a popup with their grade report." A press opens the status,
  * the reason for it, and every assignment with its grade.
  */
@@ -113,7 +113,7 @@ export function Standing({ config, name, report }) {
               <a className="rf-step rf-a" href={studentHref(config, name)} target="_blank" rel="noopener">Their page</a>
               <button type="button" className="rf-step pt-focus" onClick={() => setOpen(false)}>Close</button>
             </div>
-            <Fact label="Past performance"><Pill tone={tone}>{report.status.label}</Pill></Fact>
+            <Fact label="Health check"><Pill tone={tone}>{report.status.label}</Pill></Fact>
             <Fact label="Why"><span className="rf-why">{report.why}</span></Fact>
             <table className="rf-report">
               <thead><tr><th scope="col">Assignment</th><th scope="col">Grade</th></tr></thead>
@@ -300,12 +300,15 @@ export default function ReviewFrame({ config, title, pages = [], classes = [], p
 }
 
 const flat = (t) => String(t || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
-/** A text with one phrase of it marked. Curly and straight quotes count as the same. */
+/** A text with phrases of it marked: one quote or a list. Curly and straight quotes count as the same. */
 export function Marked({ text, quote }) {
-  const t = String(text || ""), q = String(quote || "").trim();
-  const i = q ? flat(t).toLowerCase().indexOf(flat(q).toLowerCase()) : -1;
-  if (i < 0) return t;
-  return <>{t.slice(0, i)}<mark className="rf-hl">{t.slice(i, i + q.length)}</mark>{t.slice(i + q.length)}</>;
+  const t = String(text || ""), low = flat(t).toLowerCase();
+  const spans = [].concat(quote || []).map(q => String(q || "").trim()).filter(Boolean).map(q => [low.indexOf(flat(q).toLowerCase()), q.length]).filter(([i]) => i >= 0).sort((x, y) => x[0] - y[0]);
+  if (!spans.length) return t;
+  const out = []; let at = 0;
+  for (const [i, n] of spans) { if (i < at) continue; if (i > at) out.push(t.slice(at, i)); out.push(<mark className="rf-hl" key={i}>{t.slice(i, i + n)}</mark>); at = i + n; }
+  if (at < t.length) out.push(t.slice(at));
+  return <>{out}</>;
 }
 /**
  * What the student said, over the page. Andrew, 2026-12-03: "everything you
@@ -401,7 +404,10 @@ a.rf-opt:hover{background:var(--surface-sunk)}
 .rf-over{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:28px 40px;align-items:start}
 .rf-over>.rf-h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .rf-id{display:flex;flex-direction:column;gap:18px;min-width:0}
-.rf-faces{display:flex;gap:14px;flex-wrap:wrap}
+.rf-people{display:flex;gap:24px 36px;flex-wrap:wrap}
+.rf-person{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.rf-person .rf-fact{grid-template-columns:auto minmax(0,1fr)}
+.rf-two .rf-name{font-size:clamp(26px,2.4vw,36px)}
 .rf-name{margin:0;font-family:var(--pt-serif);font-size:clamp(32px,3.6vw,52px);font-weight:500;line-height:1.05;overflow-wrap:anywhere}
 .rf-facts{display:flex;flex-direction:column;gap:12px}
 .rf-fact{display:grid;grid-template-columns:180px minmax(0,1fr);gap:6px 12px;align-items:start}

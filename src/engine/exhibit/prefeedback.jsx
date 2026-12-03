@@ -19,7 +19,7 @@ import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
 import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
 import { savePre } from "./client.js";
-import { Part, Fact, Pill, Clock, Standing, Said, lateLevel, shortName } from "../ReviewFrame.jsx";
+import { Part, Fact, Pill, Clock, Standing, Said, lateLevel } from "../ReviewFrame.jsx";
 import { lateText } from "../lateness.js";
 
 const PF_CSS = `
@@ -155,9 +155,10 @@ const CHECK_FROM = { pages: ["pages"], justice: ["q_learn", "summary"], problem:
 const workKeys = (title) => (/source/i.test(title) ? null : /interview/i.test(title) ? ["q_who"] : /part|contribution|unique/i.test(title) ? ["part", "q_unique", "q_new"] : /social justice/i.test(title) ? ["q_learn", "summary"] : /page/i.test(title) ? ["pages"] : ["headline", "summary", "topic"]);
 /** The blocks behind one line: the answer that holds the quote, or the answers the line is about; all of it when neither is known. */
 function saidFor(c, quote, keys) {
-  const all = fieldsOf(c), q = plain(quote);
-  const hit = q ? all.filter(f => plain(f.text).includes(q)) : [];
-  if (hit.length) return hit.slice(0, 1);
+  // A line can rest on more than one thing they said; every answer that holds one of the quotes shows.
+  const all = fieldsOf(c), qs = [].concat(quote || []).map(plain).filter(Boolean);
+  const hit = all.filter(f => qs.some(q => plain(f.text).includes(q)));
+  if (hit.length) return hit;
   const by = keys ? all.filter(f => keys.includes(f.k)) : [];
   return by.length ? by : all;
 }
@@ -236,8 +237,17 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
       <style>{REVIEW_CSS + FEEDBACK_CSS + PR_CSS}</style>
       <Part id="rf-overview" name="Overview" className="rf-over">
         <div className="rf-id">
-          <span className="rf-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={132} />)}</span>
-          <h3 className="rf-name">{names.join(" and ")}</h3>
+          {/* Andrew, 2026-12-03: "with two students, put their names and past
+              performance side by side. and call it a health check." */}
+          <div className={"rf-people" + (names.length > 1 ? " rf-two" : "")}>
+            {names.map(n => (
+              <div className="rf-person" key={n}>
+                <Avatar profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={132} />
+                <h3 className="rf-name">{n}</h3>
+                <Fact label="Health check"><Standing config={config} name={n} report={standing(n)} /></Fact>
+              </div>
+            ))}
+          </div>
           <div className="rf-facts">
             <Fact label="Submitted">
               {firstIn ? <Pill>{stamp(firstIn)}</Pill> : <Pill>Not submitted</Pill>}
@@ -245,9 +255,6 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
               {c.handed && c.handed !== firstIn ? <Pill>Submitted again {stamp(c.handed)}</Pill> : null}
             </Fact>
             <Fact label="Status"><Pill tone={tone}>{state}</Pill></Fact>
-            <Fact label="Past performance">
-              <span className="pr-perf">{names.map(n => <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who">{shortName(n)}</span> : null}<Standing config={config} name={n} report={standing(n)} /></span>)}</span>
-            </Fact>
           </div>
         </div>
         {/* Andrew, 2026-12-03: "Grade should be part of overview. Use that right side space." */}
