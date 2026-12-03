@@ -176,8 +176,11 @@ const pointsOf = (note) => String(note || "").split(/\n\s*\n/).map(x => x.trim()
  */
 export function proposalOf(c, read, lateMs) {
   if (read?.propose?.grade && PRE_GRADES.some(([b]) => b === read.propose.grade)) return { grade: read.propose.grade, why: read.propose.why || "" };
-  if (!c.outline) return { grade: "notquite", why: "Pre-production is not done: a required part is still empty." };
-  if (lateMs > 0) return { grade: "late-c", why: "Every required part is filled in. The first submit was " + lateText(lateMs) + "." };
+  // Andrew, 2026-12-03: "be generous on this assignment for completed." A
+  // submitted pre-production is Complete even with a part still empty; the
+  // gap goes in the things to work on, not the grade.
+  if (lateMs > 0) return { grade: "late-c", why: (c.outline ? "Every required part is filled in." : "Submitted, with a part still empty.") + " The first submit was " + lateText(lateMs) + "." };
+  if (!c.outline) return { grade: "complete", why: "Submitted on time. A part is still empty, and this one is graded generously." };
   return { grade: "complete", why: "Every required part is filled in and it came in on time." };
 }
 // A team's words with the picked phrases marked. A phrase that is no longer in the words marks nothing.

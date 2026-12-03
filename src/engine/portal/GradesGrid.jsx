@@ -120,8 +120,12 @@ export function studentStatus(config, data, assignments, name) {
   const pct = computeGrade(config, withHeld(data), name).pct;
   const has = (...ls) => letters.some(l => ls.includes(l));
   if (!letters.length && !misses) return waiting ? null : statusById("drop");
-  if (has("F") || misses >= 3 || (pct != null && pct < 60)) return statusById("drop");
-  if (has("D", "Incomplete") || misses >= 2) return statusById("worried");
+  // Andrew, 2026-12-03, asked whether the two lowest lines should weigh a
+  // miss the way Fine does: "yeah i want all the lines to be fixed." A miss
+  // on a big piece counts 2, on an exercise 1, on zero-weight work half.
+  const missed = slipsOf(config, data, assignments, name).filter(x => x.what === "missing").reduce((n, x) => n + x.n, 0);
+  if (has("F") || missed >= 3 || (pct != null && pct < 60)) return statusById("drop");
+  if (has("D", "Incomplete") || missed >= 2) return statusById("worried");
   // Andrew, 2026-12-03, of two strong students marked Fine for one missed
   // check-in and one Not quite: "fine should take 2 slips for sure." A slip
   // is a C, a Not quite or a miss. One slip alone is All good.
@@ -170,10 +174,12 @@ export function standingReport(config, data, assignments, name) {
   const with_ = (...ls) => counted.filter(r => ls.includes(r.cell.letter));
   const say = (list) => list.map(r => r.title + (r.cell.letter && r.cell.letter !== "Not submitted" ? " (" + r.cell.letter + ")" : "")).join(", ");
   const pct = computeGrade(config, withHeld(data), name).pct;
+  const missList = slipsOf(config, data, assignments, name).filter(x => x.what === "missing"), missSum = missList.reduce((n, x) => n + x.n, 0);
+  const missSay = missList.map(x => x.title + " (" + countSay(x.n) + ")").join("; ");
   let why = "";
   if (!status) why = "Nothing is graded yet.";
-  else if (status.id === "drop") why = with_("F").length ? "An F: " + say(with_("F")) + "." : missed.length >= 3 ? "Three or more missing: " + say(missed) + "." : pct != null && pct < 60 ? "Under 60 so far." : "Nothing graded and nothing turned in.";
-  else if (status.id === "worried") why = with_("D", "Incomplete").length ? "A D or an Incomplete: " + say(with_("D", "Incomplete")) + "." : "Two missing: " + say(missed) + ".";
+  else if (status.id === "drop") why = with_("F").length ? "An F: " + say(with_("F")) + "." : missed.length && missSay ? "Missing work adds to " + missSum + ", and this line starts at 3: " + missSay + "." : pct != null && pct < 60 ? "Under 60 so far." : "Nothing graded and nothing turned in.";
+  else if (status.id === "worried") why = with_("D", "Incomplete").length ? "A D or an Incomplete: " + say(with_("D", "Incomplete")) + "." : "Missing work adds to " + missSum + ", and Worried starts at 2: " + missSay + ".";
   else {
     const slips = slipsOf(config, data, assignments, name), total = slips.reduce((n, x) => n + x.n, 0);
     const list = slips.map(x => x.title + " (" + x.what + ", " + countSay(x.n) + ")").join("; ");

@@ -98,6 +98,9 @@ A press on a drawer line scrolls there smoothly.
 - **Checks sit in one compact table,** a row a check: the check and its
   mark, their words, why, his call. No ruled rows with white space.
 - **The proposed grade comes with one line of reason,** and he can change it.
+  On final pre-production he is generous with Complete: submitted work is
+  Complete even with a part still empty, and the gap goes in the things to
+  work on.
 - Student names and TA feedback stay out of this repo: the private
   instructor bucket, `private/`, or a folder outside the repo.
 - Nothing reaches a student until he presses the button.
