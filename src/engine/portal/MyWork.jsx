@@ -452,9 +452,13 @@ export function ChallengePage({ config, data, update, name, id, go }) {
   const mine = sheet && viewer && sheet.classId === config.id && sheet.key !== "final-prefs"
     ? <MySheet config={config} worksheetKey={sheet.key} viewer={viewer} photos={photos} classmates={rosterOf(config, data).map(s => s.name).filter(n => n && n !== name && !isLurker(n))} theme={sheetTheme} />
     : null;
+  // Pre-production for the final, graded and not a Not quite: the rest of the builder is open to them.
+  const goOn = !!sheet && (sheet.key === "final-project" || sheet.key === "final-pre") && asg.id === "final-pre" && st.state === "graded" && st.letter !== "Not quite";
   const sheetBtn = sheet ? (
     <div className="pt-acts">
-      <Btn href={"/" + sheet.classId + "/worksheets/" + sheet.key}>{st.state === "open" || st.state === "missed" ? "Open your " + sheetWords(sheet.key) : "Reopen your " + sheetWords(sheet.key)}</Btn>
+      {/* Andrew, 2026-12-03, of an approved final pre-production: "lets say: reopen worksheet and another button should be start work on final project." */}
+      {goOn ? <><Btn href={"/" + sheet.classId + "/worksheets/final-project?step=build"}>Start work on final project</Btn><Btn kind="light" href={"/" + sheet.classId + "/worksheets/final-project?step=pre"}>Reopen worksheet</Btn></>
+        : <Btn href={"/" + sheet.classId + "/worksheets/" + sheet.key}>{st.state === "open" || st.state === "missed" ? "Open your " + sheetWords(sheet.key) : "Reopen your " + sheetWords(sheet.key)}</Btn>}
       {isPre ? <Btn kind="light" href={preHref(config, VISUAL_PRE_2_KEY)}>{second ? "Reopen your second topic" : "Plan a second topic"}</Btn> : null}
       {st.state === "turnedIn" || st.state === "graded" ? <span className="pt-quiet" style={{ padding: 0 }}>You can keep editing until the due date. Press Submit again when you change something.</span> : null}
     </div>

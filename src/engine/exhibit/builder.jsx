@@ -493,7 +493,15 @@ function Builder({ classId, viewer, as }) {
 
   useEffect(() => {
     let on = true;
-    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setFeedback(out.feedback || null); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
+    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setFeedback(out.feedback || null); setDoc(out.doc); setLocked(out.locked); {
+        // The card on the assignment page has two ways in once he has approved
+        // pre-production. Andrew, 2026-12-03: "lets say: reopen worksheet and
+        // another button should be start work on final project." ?step=pre is
+        // the worksheet; ?step=build is the first step past it.
+        const want = new URLSearchParams(window.location.search).get("step");
+        const next = out.doc.way === "exhibit" ? "build" : "sources";
+        setStep(want === "pre" || !all ? "outline" : want === "build" ? next : outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline");
+      } })
       .catch(e => on && setErr(e.message));
     return () => { on = false; };
   }, [classId, as]);
