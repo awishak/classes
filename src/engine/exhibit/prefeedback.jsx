@@ -19,7 +19,7 @@ import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
 import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
 import { savePre } from "./client.js";
-import { Part, Fact, Pill, Clock, Standing, lateLevel, shortName } from "../ReviewFrame.jsx";
+import { Part, Fact, Pill, Clock, Standing, Said, lateLevel, shortName } from "../ReviewFrame.jsx";
 import { lateText } from "../lateness.js";
 
 const PF_CSS = `
@@ -122,7 +122,12 @@ const PR_CSS = `
 .pr-table tbody th{font-weight:700}
 .pr-table tbody tr>:last-child{padding-right:0}
 .pr-ck{display:block;margin-bottom:6px}
-.pr-cell{margin:0;overflow-wrap:anywhere}
+.pr-cell{display:block;margin:0;overflow-wrap:anywhere}
+.pr-see{text-decoration:underline;text-underline-offset:3px}
+.afb-list li>.pr-pt{grid-column:2}
+.pr-pt>span{display:block}
+.pr .afb-from .rf-src:hover{background:var(--surface-card);box-shadow:0 0 0 6px var(--surface-card)}
+.aic .apr-lede .rf-src{display:inline;width:auto}
 .pr-cell+.pr-cell{margin-top:6px}
 .pr-q{font-family:var(--pt-serif);font-size:17px}
 .pr-call{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
@@ -133,6 +138,32 @@ const PR_CSS = `
 .pr-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pr .rf-sec>.apr-quote{border-left-color:var(--line-strong)}
 `;
+// What the team wrote, as the question and their answer, so every line of TA
+// feedback can open the words under it. Andrew, 2026-12-03: "everything you
+// say in TA feedback or in the table should be sourced from their work. when
+// i click on it, it should pop up for me with what they said."
+function fieldsOf(c) {
+  const out = [{ k: "headline", label: "Headline", text: c.headline }, { k: "summary", label: "Summary", text: c.summary }, { k: "topic", label: "Topic", text: c.topic?.text }, { k: "topic", label: "Modification to the topic", text: c.topic?.change }, { k: "part", label: PART_SAY, text: c.part }];
+  for (const [k, say] of asksOf(c.cls)) out.push({ k: "q_" + k, label: say, text: c.asks?.["q_" + k] });
+  (c.pages || []).forEach((p, i) => out.push({ k: "pages", label: "Page " + (i + 1) + ", " + (p.name || "no name"), text: p.plan || "No plan written." }));
+  return out.filter(f => String(f.text || "").trim());
+}
+const plain = (t) => String(t || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+// Where a check looks when it quotes nothing.
+const CHECK_FROM = { pages: ["pages"], justice: ["q_learn", "summary"], problem: ["q_problem"], cause: ["q_cause"], moral: ["q_problem", "q_cause", "summary"], remedy: ["q_next"], interview: ["q_who"], part: ["part"], concepts: ["q_concepts"], three: ["q_concepts"], define: ["q_define"], unique: ["q_unique"] };
+// Where a thing to work on looks, by its title.
+const workKeys = (title) => (/source/i.test(title) ? null : /interview/i.test(title) ? ["q_who"] : /part|contribution|unique/i.test(title) ? ["part", "q_unique", "q_new"] : /social justice/i.test(title) ? ["q_learn", "summary"] : /page/i.test(title) ? ["pages"] : ["headline", "summary", "topic"]);
+/** The blocks behind one line: the answer that holds the quote, or the answers the line is about; all of it when neither is known. */
+function saidFor(c, quote, keys) {
+  const all = fieldsOf(c), q = plain(quote);
+  const hit = q ? all.filter(f => plain(f.text).includes(q)) : [];
+  if (hit.length) return hit.slice(0, 1);
+  const by = keys ? all.filter(f => keys.includes(f.k)) : [];
+  return by.length ? by : all;
+}
+// The things to work on as points: [{ title, text }]. A line with no number is a point with no title.
+const pointsOf = (note) => String(note || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(b => { const m = b.match(/^\d+\.\s+([\s\S]*)$/), body = m ? m[1] : b, t = body.match(/^([A-Z][A-Za-z, ]{2,40}):\s+([\s\S]*)$/); return { title: t ? t[1] : "", text: t ? t[2] : body }; });
+
 /**
  * The grade the review proposes and one line of why. Andrew, 2026-12-03, on
  * who proposes: Claude, "with one line of reason"; he changes it in the menu.
@@ -197,6 +228,9 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
   const yes = checks.filter(k => okOf(read, pre, k.k)).length;
   const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent && pre.sent >= (c.handed || 0) ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Waiting on you" : "Started, not submitted";
   const tone = approved ? (pre.grade === "notquite" ? "low" : "ok") : c.handed ? "mid" : "";
+  // The words under a line of feedback, up over the page: { title, blocks, quote }.
+  const [words, setWords] = useState(null);
+  const points = pointsOf(workOf(read, pre));
   return (
     <div className="pr rf-doc">
       <style>{REVIEW_CSS + FEEDBACK_CSS + PR_CSS}</style>
@@ -244,15 +278,16 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
         <div className="afb-card">
           <div className="afb-from">
             <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Things to work on, a draft"}</h3>
-            <NoteBody note={workOf(read, pre) || "Nothing drafted yet."} />
+            {points.length ? <div className="afb-body"><ol className="afb-list">{points.map((pt, i) => <li key={i}><button type="button" className="rf-src pt-focus pr-pt" onClick={() => setWords({ title: pt.title || "Things to work on", quote: read?.workFrom?.[i] || "", blocks: saidFor(c, read?.workFrom?.[i], workKeys(pt.title)) })}>{pt.title ? <b className="afb-t">{pt.title}</b> : null}<span>{pt.text}</span></button></li>)}</ol></div> : <NoteBody note="Nothing drafted yet." />}
           </div>
         </div>
+        {words ? <Said title={words.title + ", in their words"} blocks={words.blocks} quote={words.quote} onClose={() => setWords(null)} /> : null}
         <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the things to work on"}</Chip><Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip></div>
         {edit ? <textarea aria-label="Things to work on" className="apr-note pt-focus" rows={8} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} /> : null}
         {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
         {read ? (
           <div className="apr-read">
-            <p className="apr-lede"><b>{yes} of {checks.length} yes.</b>{read.mine?.good ? " " + read.mine.good : ""}</p>
+            <p className="apr-lede"><b>{yes} of {checks.length} yes.</b> {read.mine?.good ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Their pre-production", quote: read.mine.from || "", blocks: saidFor(c, read.mine.from, null) })}>{read.mine.good}</button> : null}</p>
             {(read.mine?.flags || []).length ? <p className="apr-lede"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
             {changed.length ? <p className="apr-lede"><b>Changed since the TA feedback was written.</b> {changed.map(([say, was, now]) => say + ": was “" + (was || "blank") + "”, now “" + (now || "blank") + "”").join(". ")}</p> : null}
             {/* Andrew, 2026-12-03: "why so much white space, why not things in
@@ -261,15 +296,19 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
               <thead><tr><th scope="col">Check</th><th scope="col">Their words</th><th scope="col">Why</th><th scope="col">Your call</th></tr></thead>
               <tbody>
                 {checks.map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
+                  const open = () => setWords({ title: k.name, quote: r.quote || "", blocks: saidFor(c, r.quote, CHECK_FROM[k.k]) });
                   return (
                     <tr id={"rf-ck-" + k.k} className={ok ? "apr-meets" : "apr-partly"} key={k.k}>
                       <th scope="row"><span className="pr-ck">{k.name}</span><Rate ok={ok} /></th>
                       <td>
-                        {r.list ? <p className="pr-cell">{r.list.join(" · ")}</p> : null}
-                        {r.quote ? <p className="pr-cell pr-q">{"“"}<mark className="apr-hl">{r.quote}</mark>{"”"}</p> : null}
+                        <button type="button" className="rf-src pt-focus" aria-label={k.name + ", what they said"} onClick={open}>
+                          {r.list ? <span className="pr-cell">{r.list.join(" · ")}</span> : null}
+                          {r.quote ? <span className="pr-cell pr-q">{"“"}<mark className="apr-hl">{r.quote}</mark>{"”"}</span> : null}
+                          {!r.list && !r.quote ? <span className="pr-cell pr-see">See what they said</span> : null}
+                        </button>
                       </td>
                       <td>
-                        {r.why ? <p className="pr-cell">{r.why}</p> : null}
+                        {r.why ? <button type="button" className="rf-src pt-focus" onClick={open}><span className="pr-cell">{r.why}</span></button> : null}
                         {k.k === "moral" && !ok ? <p className="pr-cell">They get the reminder: {MORAL_REMINDER}</p> : null}
                       </td>
                       <td>
@@ -281,7 +320,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
                 <tr id="rf-ck-sources">
                   <th scope="row"><span className="pr-ck">Sources</span></th>
                   <td><p className="pr-cell">They read: {SOURCE_LINES[src]}</p></td>
-                  <td>{read.sourcesWhy ? <p className="pr-cell">{read.sourcesWhy}</p> : null}</td>
+                  <td>{read.sourcesWhy ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Sources", quote: read.sourcesFrom || "", blocks: saidFor(c, read.sourcesFrom, null) })}><span className="pr-cell">{read.sourcesWhy}</span></button> : null}</td>
                   <td><div className="pr-call">{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div></td>
                 </tr>
               </tbody>

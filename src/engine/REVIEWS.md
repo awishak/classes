@@ -13,8 +13,12 @@ final pre-production review (`exhibit/pages.jsx` ExhibitReview, with
 
 ## The header, from the frame
 
-- The title, and a chip per class when the same review runs in two classes.
-- Previous, the student menu, Next. Left and right arrow keys do the same.
+- One line. No rows of buttons: the challenge's pages (Control, Grade,
+  Review and the rest) are one menu, the class is one menu, then the title.
+  A review in the frame sets `framed: true` in localWorksheets.js so the old
+  strip of page chips is not drawn above it.
+- A small arrow, the student menu, a small arrow. Left and right arrow keys
+  do the same.
 - One Sort button beside the menu, never a row of chips: Submitted (the
   order they came in, the default), Status, Last name, First name, and
   Ungraded only. The choice is remembered.
@@ -58,6 +62,12 @@ A press on a drawer line scrolls there smoothly.
 - **No small gray text.** Main ink, 16px or more. The one gray thing is the
   name of a student who has not submitted, which he asked for.
 - **Their words.** Quote the student; do not paraphrase them to him.
+- **Every line opens its source.** Each thing to work on, each cell of the
+  table and the summary line is a press that pops up what the student wrote:
+  the question and their answer, the quoted phrase marked. "Everything you
+  say in TA feedback or in the table should be sourced from their work."
+- **The past performance chip opens a grade report:** the status, the reason
+  for it, and every assignment with its grade.
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like
   his own: "Projects that have more sources seem more credible."

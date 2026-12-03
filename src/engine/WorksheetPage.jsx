@@ -26,7 +26,7 @@ import TopNav, { NAV_STUDENT } from "./TopNav.jsx";
 import { isLurker } from "./sections.js";
 import { assignmentSheet } from "./SubmissionPage.jsx";
 import { SHEET_PREFIX } from "./submissionPages.js";
-import { PagesStrip, sheetOfAssignment } from "./portal/Tools.jsx";
+import { PagesStrip, challengePages, sheetOfAssignment } from "./portal/Tools.jsx";
 import { assignmentsOf } from "./profileTask.js";
 import { PORTAL_CSS } from "./portal/style.js";
 
@@ -320,7 +320,8 @@ export default function WorksheetPage({ config, worksheetKey }) {
       <div style={{ position: "sticky", top: 0, zIndex: 30 }}>
         <TopNav config={config} tabs={NAV_STUDENT} active="assignments" />
       </div>
-      {body === "review" || body === "control" || body === "board" || body === "ta" || body === "ai" ? (
+      {/* A review drawn in the review frame carries the pages in its own header, as one menu. */}
+      {(body === "review" && local.framed) ? null : body === "review" || body === "control" || body === "board" || body === "ta" || body === "ai" ? (
         <div className="pt-root" style={{ maxWidth: 1600, margin: "0 auto", padding: "14px 16px 0" }}>
           <style>{PORTAL_CSS}</style>
           <PagesStrip config={config} asg={assignmentsOf(config, data || {}).find(x => sheetOfAssignment(config, x)?.key === worksheetKey) || null} data={data} here={body === "ta" ? "ta" : body === "ai" ? "ai" : body === "review" ? "review" : body === "board" ? "board" : "sheet-control"} />
@@ -342,7 +343,7 @@ export default function WorksheetPage({ config, worksheetKey }) {
         : body === "ta"
         ? <local.ta config={config} worksheetKey={worksheetKey} roster={roster} />
         : body === "review"
-        ? <local.review config={config} worksheetKey={worksheetKey} roster={roster} />
+        ? <local.review config={config} worksheetKey={worksheetKey} roster={roster} pages={challengePages(config, assignmentsOf(config, data || {}).find(x => sheetOfAssignment(config, x)?.key === worksheetKey) || null, data).map(l => ({ say: l.say, href: l.href, on: l.key === "review" }))} />
         : body === "control"
         ? <local.control config={config} worksheetKey={worksheetKey} roster={roster} />
         : body === "board"

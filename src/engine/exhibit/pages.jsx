@@ -174,7 +174,7 @@ button.xst-team:hover,.xst-team[aria-pressed="true"]{box-shadow:0 0 0 3px var(--
 `;
 
 /** Every project in the class: where each stands, the outline, the checklist, Release and reopen. */
-export function ExhibitReview({ config, roster = [] }) {
+export function ExhibitReview({ config, roster = [], pages = [] }) {
   const [got, setGot] = useState(null), [err, setErr] = useState(""), [showWho, setShowWho] = useState(false);
   // One team at a time, picked from the menu and kept in the address, the audio review's way.
   const [who, setWho] = useState(() => (typeof window !== "undefined" ? pickedStudent() : ""));
@@ -223,7 +223,7 @@ export function ExhibitReview({ config, roster = [] }) {
   const partsOf = (c) => { const read = reads[c.id];
     const sub = read ? [...checksOf(c.cls).filter(k => read.checks?.[k.k]).map(k => ({ id: "rf-ck-" + k.k, name: k.name, mark: okOf(read, pre[c.id], k.k) ? "ok" : "mid" })), { id: "rf-ck-sources", name: "Sources" }] : [];
     return [{ id: "rf-overview", name: "Overview" }, { id: "rf-summary", name: "Student summary" }, { id: "rf-ta", name: "TA feedback", sub }, { id: "rf-notes", name: "Your notes" }, { id: "rf-work", name: "Their work" }]; };
-  const classes = ["comm3", "comm118"].includes(config.id) ? [["comm3", "COMM 3"], ["comm118", "COMM 118"]].map(([id, label]) => ({ label, href: `/${id}/worksheets/final-project?review`, on: id === config.id })) : [];
+  const classes = ["comm3", "comm118"].includes(config.id) ? [["comm3", "COMM 3"], ["comm118", "COMM 118"]].map(([id, say]) => ({ say, href: `/${id}/worksheets/final-project?review`, on: id === config.id })) : [];
   const summary = <>
     <style>{".aic .pt-meta,.aic .pt-sub,.aic .pt-quiet{font-size:16px;color:var(--text-primary)}"}</style>
     <div className="pt-stack">
@@ -263,7 +263,7 @@ export function ExhibitReview({ config, roster = [] }) {
       <div className="pt-row off"><div className="pt-main"><span className="pt-text">{notStarted.join(", ")}</span></div></div></>}
   </>;
   return (
-    <ReviewFrame config={config} title={config.code + " · Final pre-production"} classes={classes} people={people} others={notStarted.map(shortName)} value={who} onPick={pick} parts={chosen ? partsOf(chosen.c) : []} summary={summary}>
+    <ReviewFrame config={config} title="Final pre-production" pages={pages} classes={classes} people={people} others={notStarted.map(shortName)} value={who} onPick={pick} parts={chosen ? partsOf(chosen.c) : []} summary={summary}>
       {chosen ? <PreRead key={chosen.id} config={config} c={chosen.c} read={reads[chosen.id]} pre={pre[chosen.id]} photos={photos} approved={!!got.outlines?.[chosen.id]} onDone={load} standing={standing}>
         <span className="pt-acts">{acts(chosen.c)}</span>
         {work(chosen.c)}

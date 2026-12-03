@@ -22,7 +22,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Shell } from "./audiostory/control.jsx";
-import { Chip } from "./portal/bits.jsx";
 import { useClassData } from "./store.js";
 import { useWithWorksheetSubmits } from "./worksheetSubmits.js";
 import { assignmentsOf } from "./profileTask.js";
@@ -130,6 +129,32 @@ export function Standing({ config, name, report }) {
   );
 }
 
+/**
+ * One button that opens a short list of places to go. Andrew, 2026-12-03, of
+ * the row of page chips above the header and the class chips in it: "the 5
+ * buttons at top should not be 5 separate buttons. should be a drop down.
+ * same for the class." links: [{ say, href, on }].
+ */
+function LinkDrop({ label, links }) {
+  const [open, setOpen] = useState(false), box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const here = links.find(l => l.on);
+  return (
+    <span className="rf-menu" ref={box}>
+      <button type="button" className="rf-step rf-sortb pt-focus" aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)}>
+        {here ? here.say : label}<svg className="rf-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+      </button>
+      {open ? <div className="rf-list rf-links" role="menu" aria-label={label}>{links.map(l => <a role="menuitem" key={l.href} className="rf-opt pt-focus" aria-checked={l.on ? "true" : undefined} href={l.href}><span className="rf-opt-name">{l.say}</span></a>)}</div> : null}
+    </span>
+  );
+}
+
 const KEEP = "review-frame";
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch { return {}; } };
 
@@ -138,8 +163,10 @@ const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "{}")
  * `first` is the full name the name sorts read. others: names with nothing
  * started, drawn gray at the foot of the menu. parts: [{ id, name, sub }] for
  * the drawer. summary: what Class summary shows. children: the picked one.
+ * pages: the challenge's other pages (Control, Grade and the rest) and
+ * classes: the same review in another class, each [{ say, href, on }].
  */
-export default function ReviewFrame({ config, title, classes = [], people, others = [], value, onPick, parts: drawer = [], summary = null, children }) {
+export default function ReviewFrame({ config, title, pages = [], classes = [], people, others = [], value, onPick, parts: drawer = [], summary = null, children }) {
   const [sort, setSort] = useState(() => (SORTS.some(([k]) => k === kept().sort) ? kept().sort : "submitted"));
   const [only, setOnly] = useState(() => !!kept().only);
   const [open, setOpen] = useState(false), [sorting, setSorting] = useState(false), [at, setAt] = useState("");
@@ -217,10 +244,12 @@ export default function ReviewFrame({ config, title, classes = [], people, other
       <div className="rf">
         <header className="rf-head" ref={head}>
           <div className="rf-line">
+            {pages.length > 1 ? <LinkDrop label="Pages" links={pages} /> : null}
+            {classes.length > 1 ? <LinkDrop label="Class" links={classes} /> : null}
             <h1 className="rf-title">{title}</h1>
-            {classes.length > 1 ? <span className="rf-set" role="group" aria-label="Class">{classes.map(c => <Chip key={c.href} on={!!c.on} href={c.on ? undefined : c.href}>{c.label}</Chip>)}</span> : null}
             <span className="rf-nav">
-              <button type="button" className="rf-step pt-focus" disabled={!shown.length || i === 0} onClick={() => step(-1)}>Previous</button>
+              {/* Andrew, 2026-12-03: "the previous and next buttons can be small arrows." */}
+              <button type="button" className="rf-step rf-arrow pt-focus" aria-label="Previous" title="Previous" disabled={!shown.length || i === 0} onClick={() => step(-1)}><svg className="rf-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg></button>
               <span className="rf-menu" ref={menu}>
                 <button type="button" className="rf-pick pt-focus" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}>
                   {chosen ? <><Mark state={chosen.state} /><span className="rf-opt-name">{chosen.name}</span><Clock level={chosen.late} text={chosen.lateText} /></> : <span className="rf-opt-name">Class summary</span>}
@@ -234,7 +263,7 @@ export default function ReviewFrame({ config, title, classes = [], people, other
                   </div>
                 ) : null}
               </span>
-              <button type="button" className="rf-step pt-focus" disabled={!shown.length || i === shown.length - 1} onClick={() => step(1)}>Next</button>
+              <button type="button" className="rf-step rf-arrow pt-focus" aria-label="Next" title="Next" disabled={!shown.length || i === shown.length - 1} onClick={() => step(1)}><svg className="rf-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg></button>
               <span className="rf-count">{i >= 0 ? (i + 1) + " of " + shown.length : shown.length + (only ? " ungraded" : "")}</span>
               {/* Andrew, 2026-12-03: the sorter "should be a single button next to the drop down." */}
               <span className="rf-menu" ref={sorter}>
@@ -270,6 +299,36 @@ export default function ReviewFrame({ config, title, classes = [], people, other
   );
 }
 
+const flat = (t) => String(t || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+/** A text with one phrase of it marked. Curly and straight quotes count as the same. */
+export function Marked({ text, quote }) {
+  const t = String(text || ""), q = String(quote || "").trim();
+  const i = q ? flat(t).toLowerCase().indexOf(flat(q).toLowerCase()) : -1;
+  if (i < 0) return t;
+  return <>{t.slice(0, i)}<mark className="rf-hl">{t.slice(i, i + q.length)}</mark>{t.slice(i + q.length)}</>;
+}
+/**
+ * What the student said, over the page. Andrew, 2026-12-03: "everything you
+ * say in TA feedback or in the table should be sourced from their work. when
+ * i click on it, it should pop up for me with what they said." blocks:
+ * [{ label, text }], the question and their answer as written.
+ */
+export function Said({ title, blocks, quote = "", onClose }) {
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [onClose]);
+  return (
+    <div className="rf-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="rf-pop rf-said-pop" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="rf-pop-top"><h3 className="rf-h2">{title}</h3><button type="button" className="rf-step pt-focus" onClick={onClose}>Close</button></div>
+        {blocks.map((b, i) => <div className="rf-block" key={i}><p className="rf-q">{b.label}</p><p className="rf-a-text"><Marked text={b.text} quote={quote} /></p></div>)}
+      </div>
+    </div>
+  );
+}
+
 /** One part of a student's page: the heading the drawer scrolls to. */
 export function Part({ id, name, children, className = "" }) {
   return <section id={id} className={"rf-sec " + className} aria-labelledby={id + "-h"}><h2 id={id + "-h"} className="rf-h2">{name}</h2>{children}</section>;
@@ -285,14 +344,14 @@ const RF_CSS = `
 .rf{display:flex;flex-direction:column;gap:20px;font-size:17px;color:var(--text-primary)}
 .rf-head{position:sticky;top:var(--aic-nav,0px);z-index:30;display:flex;flex-direction:column;gap:10px;margin:-20px -16px 0;padding:12px 16px;background:var(--surface-page);box-shadow:0 1px 0 var(--line-strong)}
 .rf-line{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-.rf-title{margin:0;font-family:var(--pt-serif);font-size:24px;font-weight:600;line-height:1.15}
+.rf-title{margin:0 0 0 4px;font-family:var(--pt-serif);font-size:22px;font-weight:600;line-height:1.15}
 .rf-set{display:flex;gap:6px;flex-wrap:wrap}
 .rf-nav{display:flex;gap:8px;align-items:center;margin-left:auto;min-width:0}
 .rf-count{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .rf-step,.rf-pick{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--surface-card);color:var(--text-primary);box-shadow:0 0 0 1px var(--line-strong);cursor:pointer;white-space:nowrap}
 .rf-step:disabled{opacity:.4;cursor:default}
 .rf-menu{position:relative;min-width:0}
-.rf-pick{display:flex;align-items:center;gap:10px;width:360px;max-width:100%;text-align:left}
+.rf-pick{display:flex;align-items:center;gap:10px;width:320px;max-width:100%;text-align:left}
 .rf-caret{width:16px;height:16px;flex:none;margin-left:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rf-list{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:400px;max-width:calc(100vw - 32px);max-height:min(70vh,640px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:16px;background:var(--surface-card);box-shadow:0 0 0 1px var(--line-strong),0 18px 40px -18px rgba(0,0,0,.4)}
 .rf-opt{font:inherit;font-size:16px;font-weight:500;display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--text-primary);text-align:left;cursor:pointer}
@@ -300,6 +359,12 @@ span.rf-opt{cursor:default}
 button.rf-opt:hover{background:var(--surface-sunk)}
 .rf-opt[aria-selected="true"],.rf-opt[aria-checked="true"]{background:var(--text-primary);color:var(--surface-card)}
 .rf-sorts{width:230px}
+.rf-links{width:240px;left:0;right:auto}
+a.rf-opt{text-decoration:none}
+a.rf-opt:hover{background:var(--surface-sunk)}
+.rf-arrow{padding:0;width:40px;display:inline-flex;align-items:center;justify-content:center}
+.rf-arrow .rf-caret{margin:0}
+.rf-step,.rf-pick{min-height:40px}
 .rf-sortb{display:flex;align-items:center;gap:8px}
 .rf-only{margin-top:4px;border-radius:0 0 10px 10px;box-shadow:0 -1px 0 var(--line-strong)}
 .rf-only[aria-checked="true"]{border-radius:10px;box-shadow:none}
@@ -361,6 +426,13 @@ button.rf-press{font-family:inherit;border:0;cursor:pointer;text-decoration:unde
 .rf-report td{padding:5px 0}
 .rf-report tbody tr+tr th,.rf-report tbody tr+tr td{border-top:1px solid var(--line-soft)}
 .rf-report .rf-pill{min-height:30px;font-size:15px}
+.rf-said-pop{max-width:760px}
+.rf-block{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--line-soft)}
+.rf-q{margin:0;font-size:16px;font-weight:700}
+.rf-a-text{margin:0;font-family:var(--pt-serif);font-size:18px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.rf-hl{color:inherit;font-weight:600;background:var(--pt-done);padding:2px 3px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.aic .rf-src{font:inherit;color:inherit;text-align:left;display:block;width:100%;padding:0;border:0;background:transparent;cursor:pointer;border-radius:8px}
+.aic .rf-src:hover{background:var(--surface-sunk);box-shadow:0 0 0 6px var(--surface-sunk)}
 .rf-grade{display:flex;flex-direction:column;gap:14px;padding:20px 22px 22px;border-radius:16px;background:var(--surface-sunk)}
 .rf-grade .rf-fact{grid-template-columns:110px minmax(0,1fr)}
 .rf-why{margin:0;font-size:17px;line-height:1.5}
