@@ -79,8 +79,11 @@ A press on a drawer line scrolls there smoothly.
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like
   his own: "Projects that have numerous and varied sources seem more credible."
-  "Additional interviews will add dynamism." Say what is working, then the
-  general principle, then a light pointer to this project.
+  "Additional interviews will add dynamism." Each item is his line, then one
+  plain sentence of what the student already wrote ("So far you have the
+  community college student."). Nothing else. The TA does not tell a student
+  where to put something, whom to add, or what would be better: "how do you
+  know that? ... you are not in charge."
 - **His wording for the stock lines.** "Additional voices", never "one more
   voice would round it out". For sources, never "academic ones": "more high
   quality sources will make it that much stronger."
