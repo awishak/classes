@@ -43,7 +43,8 @@ final pre-production review (`exhibit/pages.jsx` ExhibitReview, with
    work stands; "Health check:" (his name; never "past performance") a row
    of the facts like the others, two students in the one row, in his five
    words from the Summary tab (All
-   great, All good, Fine, Worried, Should drop), never a letter and no list
+   great, All good, Fine, Worried, Should drop, which reads Danger zone
+   from week 7 on), never a letter and no list
    of past grades (he took "Grades so far" out). The right side holds the grade: "Proposed:"
    in a menu he can change, one line of why, then the presses.
 2. **Student summary.** Their title and summary as written, the interesting

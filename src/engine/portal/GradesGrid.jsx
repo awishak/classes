@@ -83,8 +83,14 @@ export function withHeld(data) {
 // The status, worst first so a sort puts the worry at the top. Andrew,
 // 2026-11-03, on the rule: "yeah that's good", and "a student with nothing
 // is should drop."
+// Andrew, 2026-12-03: "should drop should change to danger zone in week 7."
+// By then dropping is no longer the advice. The term's first Monday is here
+// by hand, so it needs the new date each quarter; Fall 2026 began Sep 21, so
+// week 7 began Nov 2.
+const TERM_START = "2026-09-21";
+const pastWeek7 = () => Date.now() >= Date.parse(TERM_START + "T00:00:00") + 42 * 24 * 3600 * 1000;
 export const STATUSES = [
-  { id: "drop", label: "Should drop", rank: 0 },
+  { id: "drop", get label() { return pastWeek7() ? "Danger zone" : "Should drop"; }, rank: 0 },
   { id: "worried", label: "Worried", rank: 1 },
   { id: "fine", label: "Fine", rank: 2 },
   { id: "good", label: "All good", rank: 3 },
