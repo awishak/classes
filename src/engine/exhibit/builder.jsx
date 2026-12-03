@@ -97,8 +97,7 @@ const CSS = `
 .xb .rowb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .xb .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
 .xb .tile{font-size:17px;font-weight:600;line-height:1.2;color:var(--ink);background:var(--card);border:0;box-shadow:inset 0 0 0 1px var(--lst);border-radius:16px;padding:14px 14px 15px;cursor:pointer;text-align:left;transition:transform .12s ease}
-.xb .tile:hover:not(:disabled){transform:translateY(-2px)}
-.xb .tile:disabled{cursor:default;color:var(--ink2);background:var(--sunk)}
+.xb .tile:hover{transform:translateY(-2px)}
 .xb .topics{display:grid;gap:8px;margin-bottom:16px}
 .xb .topics .tile{font-weight:500;line-height:1.35;width:100%}
 .xb .tile .tpart{display:block;font-weight:400;font-size:15px;line-height:1.4;margin-top:10px;white-space:pre-wrap}
@@ -459,7 +458,7 @@ function Builder({ classId, viewer, as }) {
   const [waiting, setWaiting] = useState(false);   // the teams and topics are not released yet
   const [me, setMe] = useState("");
   const [topics, setTopics] = useState([]);        // the topics approved for this team
-  const [waySet, setWaySet] = useState(false);     // true once he marks pre-production complete: the kind of project no longer changes here
+  const [reway, setReway] = useState(null);        // a change of kind waiting on its reason: { to, why }
   const [full, setFull] = useState(true);          // false until he marks this team's outline complete
   const [saved, setSaved] = useState("Saved");
   const [step, setStep] = useState("outline");
@@ -489,7 +488,7 @@ function Builder({ classId, viewer, as }) {
 
   useEffect(() => {
     let on = true;
-    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setWaySet(!!out.waySet); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
+    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
       .catch(e => on && setErr(e.message));
     return () => { on = false; };
   }, [classId, as]);
@@ -522,7 +521,7 @@ function Builder({ classId, viewer, as }) {
   // A partner's work comes in while this side is idle.
   useEffect(() => {
     if (!doc || ((doc.makers || []).length < 2 && full) || locked) return;
-    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); setWaySet(!!out.waySet); }).catch(() => {}); }, 3000);
+    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 3000);
     return () => clearInterval(t);
   }, [classId, as, doc?.id, locked, full]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -645,8 +644,12 @@ function Builder({ classId, viewer, as }) {
           <F label={topics.length ? "Modification" : "Topic"} area value={topic.change} onChange={v => setTopic({ change: v })} />
           {ALL_TOPICS.includes(classId) && <F label={PART_SAY} area value={doc.part} onChange={v => top({ part: v })} />}
           <h3>How you are making your project</h3>
-          <div className="tiles">{WAYS.map(w => <button type="button" className="tile" key={w.id} aria-pressed={doc.way === w.id} disabled={waySet && doc.way !== w.id} onClick={() => { if (waySet || doc.way === w.id) return; top({ way: w.id }); toast(w.name + " chosen"); }}>{w.name}<small>{w.id === "exhibit" ? "Built here, page by page" : w.id === "film" ? "One video, linked" : "A file you made"}</small></button>)}</div>
-          {waySet && <p className="say">Your pre-production is marked complete, so this choice is set. To change, ask Dr. Ishak to reopen the choice.</p>}
+          <div className="tiles">{WAYS.map(w => <button type="button" className="tile" key={w.id} aria-pressed={doc.way === w.id} onClick={() => { if (doc.way === w.id) { setReway(null); return; } if (doc.handed) { setReway({ to: w.id, why: "" }); return; } top({ way: w.id }); toast(w.name + " chosen"); }}>{w.name}<small>{w.id === "exhibit" ? "Built here, page by page" : w.id === "film" ? "One video, linked" : "A file you made"}</small></button>)}</div>
+          {reway && (() => { const to = WAYS.find(w => w.id === reway.to), from = WAYS.find(w => w.id === doc.way); return <div className="item" style={{ marginBottom: 16 }}><div className="bd" style={{ paddingTop: 12 }}>
+            <F label={"Why are you changing from " + (from ? from.name : "") + " to " + to.name + "?"} area value={reway.why} onChange={v => setReway({ ...reway, why: v })} />
+            <p className="tip" style={{ margin: "-6px 0 12px" }}>Everything you made so far is kept. Dr. Ishak sees your reason.</p>
+            <div className="rowb"><button type="button" className="btn" disabled={locked || !reway.why.trim()} onClick={() => { top({ way: reway.to, wayWhy: reway.why.trim() }); setReway(null); toast(to.name + " chosen"); }}>Change to {to.name}</button><button type="button" className="btn ghost" onClick={() => setReway(null)}>Keep {from ? from.name : ""}</button></div>
+          </div></div>; })()}
           <F label="Headline" value={doc.headline} onChange={v => top({ headline: v })} />
           <F label="Summary" area value={doc.summary} onChange={v => top({ summary: v })} hint={`${words(doc.summary)} of ${SUMMARY_WORDS} words`} over={words(doc.summary) > SUMMARY_WORDS} />
           {asksOf(classId).map(([k, say]) => <F key={k} label={say} area value={doc["q_" + k]} onChange={v => top({ ["q_" + k]: v })} />)}

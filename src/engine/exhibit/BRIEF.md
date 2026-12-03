@@ -448,12 +448,18 @@ set, with a button for him to reopen one project ("okay"), and the review page
 saying when a project changed kind ("yeah"). Blocks under a film: "hmm, not
 sure", so not built.
 
-- **Set.** api/exhibit.js `waySet(state, id)` is true once `outlines[id]` is
-  marked and `ways[id]` is not. The mine answer carries `waySet`; the builder
-  disables the two tiles not chosen and says to ask him. A save that changes
-  `way` while set keeps the saved kind.
-- **Reopen.** `op: "state"` takes `way: { id, open }`. The review row has
-  "Reopen the kind of project" once pre-production is marked complete.
-- **The record.** An allowed change adds `{ from, to, at, by }` to
-  `doc.wayLog` on the server (the last twenty), shown on the review row and
-  cut from publicDoc. Pages and blocks stay in the file through a change.
+That lock went out and came back off the same night. Andrew: "you know what,
+allow them to change on their own, don't get rid of their old material. but
+have them give a reason for changing."
+
+- **No lock.** The three tiles always work until the project locks.
+- **The reason.** Once pre-production has been submitted (`doc.handed`), a
+  press on another tile opens a box asking why, and the change waits for an
+  answer. Before that the choice is a draft and changes freely; that line is
+  Claude's reading of "give a reason", not his words. The reason rides in
+  `doc.wayWhy`, and the server takes no change of kind without one.
+- **The record.** A change adds `{ from, to, why, at, by }` to `doc.wayLog` on
+  the server (the last twenty), shown on the review row. Both are cut from
+  publicDoc.
+- **Old material.** A change sets `way` and nothing else: pages, blocks, the
+  film link and the HTML file stay in the file and come back on a change back.
