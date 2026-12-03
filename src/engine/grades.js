@@ -79,7 +79,14 @@ export const COMPLETE_BUCKETS = [
 // How a challenge is graded: "letters", the default, or "complete".
 export const SCALES = { letters: "Letters", complete: "Complete" };
 export const scaleOf = (asg) => (asg?.scale === "complete" ? "complete" : "letters");
-export const bucketsFor = (asg) => (scaleOf(asg) === "complete" ? COMPLETE_BUCKETS : BUCKETS);
+// The columns a challenge is sorted into. Andrew, 2026-11-17: "remove
+// exceptional as an option. remove completed from culture guide." Exceptional
+// stays in BUCKETS so a card already sent as one still reads as its A, and is
+// no longer a column anywhere. Completed with Revisions is off the Culture
+// Guide's board and on every other lettered one.
+const NO_REVISIONS = new Set(["s2-memo"]);
+export const bucketsFor = (asg) => (scaleOf(asg) === "complete" ? COMPLETE_BUCKETS
+  : BUCKETS.filter(b => b.id !== "exceptional" && !(b.id === "revisions" && NO_REVISIONS.has(asg?.id))));
 
 export const bucketOf = (id) => BUCKETS.find(b => b.id === id) || COMPLETE_BUCKETS.find(b => b.id === id) || null;
 

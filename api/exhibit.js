@@ -176,6 +176,22 @@ async function gradeTeam(cls, names, bucket) {
   const ok = (await patchRow(CLASSES[cls] + "-plan", { ...plan, gradeBoard: next.gradeBoard })) && (await patchRow(CLASSES[cls], { ...klass, assignmentLog: next.assignmentLog }));
   return ok ? "" : "The grade is on the board, but the release did not save.";
 }
+// A submit also lands where the class's challenges read hand-ins from: one
+// worksheet_sheets row a maker, under the key "final-pre". Andrew,
+// 2026-12-03: "it should alert me on teh site", and "once completed, remove
+// from their task list." The Final pre-production challenge links to the
+// builder, the same address the final itself links to, so the row carries a
+// key of its own and only pre-production reads as turned in
+// (worksheetSubmits.js handKey). No answers ride on the row; the work is the
+// project file. The table holds one row a student a sheet, so a second press
+// moves submitted_at and keeps the first time.
+export const PRE_SHEET = "final-pre";
+async function fileHandIn(cls, makers, handed, handedFirst) {
+  const rows = makers.map(m => ({ worksheet_key: PRE_SHEET, group_key: cls, viewer_id: m, submitted_at: new Date(handed).toISOString(), first_submitted_at: new Date(handedFirst || handed).toISOString() }));
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/worksheet_sheets?on_conflict=worksheet_key,group_key,viewer_id`, { method: "POST", headers: { ...serviceHeaders(), Prefer: "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(rows) });
+  const back = r.ok ? await r.json().catch(() => []) : [];
+  return Array.isArray(back) && back.length === rows.length;
+}
 const idFor = (cls, makers) => createHash("sha256").update(cls + "\n" + makers.join("\n")).digest("hex").slice(0, 10);
 const stateOf = async (cls) => { const s = await readJson(stateFor(cls)); return s && !s.__error ? s : {}; };
 // Andrew, 2026-12-02, on changing between exhibit, film and own HTML: "allow
@@ -188,7 +204,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
+  ...(full ? { makers: doc.makers, staff: !!doc.staff, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {
@@ -219,7 +235,7 @@ export default async function handler(req, res) {
       const docs = await listDocs(cls);
       const shown = instructor && q.all ? docs : docs.filter(d => d.headline && !d.staff);
       // His review page also gets Claude's read of each team, his own notes and calls, and each student's grades so far.
-      const review = instructor && q.all ? { reads: (await fileOr(readsFor(cls))).reads || {}, pre: await fileOr(preFor(cls)), grades: await gradesSoFar(cls) } : {};
+      const review = instructor && q.all && !q.light ? { reads: (await fileOr(readsFor(cls))).reads || {}, pre: await fileOr(preFor(cls)), grades: await gradesSoFar(cls) } : {};
       return res.status(200).json({ ok: true, released, unlocks: instructor ? state.unlocks || {} : undefined, outlines: instructor ? state.outlines || {} : undefined, due: FINAL_DUE, cards: shown.map(d => cardOf(d, cls, instructor && !!q.all)), ...review });
     }
     if (q.mine) {
@@ -421,9 +437,11 @@ export default async function handler(req, res) {
     const text = JSON.stringify(merged);
     if (text.length > MAX_DOC) return res.status(400).json({ ok: false, error: "The project is too large to save. Shorten a text block." });
     if (!(await writeJson(fileFor(cls, id), merged))) return res.status(502).json({ ok: false, error: "The project did not save." });
+    // A new submit is filed for the challenge too. The project is saved either way; `filed` false means the row did not write; scripts/final-pre-handins.mjs files what is missing.
+    const filed = merged.handed && merged.handed !== server.handed && !merged.staff ? await fileHandIn(cls, makers, merged.handed, merged.handedFirst).catch(() => false) : true;
     // The whole file goes back only when a partner's work came in with it.
     const moved = (server.rev || 0) !== (incoming.rev || 0);
-    return res.status(200).json({ ok: true, rev: merged.rev, handed: merged.handed || 0, handedFirst: merged.handedFirst || 0, doc: moved ? merged : undefined });
+    return res.status(200).json({ ok: true, rev: merged.rev, handed: merged.handed || 0, handedFirst: merged.handedFirst || 0, filed, doc: moved ? merged : undefined });
   }
 
   return res.status(400).json({ ok: false, error: "Nothing to do." });

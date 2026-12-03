@@ -424,14 +424,16 @@ export default function GradeView({ config, embedded = false, stickyTop = 0 }) {
           </section>
 
           {/* the columns */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8, alignItems: "stretch" }}>
+          {/* One spread, never a second line. Andrew, 2026-11-17: "all on one
+              spread, not two lines." A narrow window scrolls sideways. */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(" + columns.length + ", minmax(96px, 1fr))", gap: 8, alignItems: "stretch", overflowX: "auto" }}>
             {columns.map(b => {
               const here = inBucket(b.id);
               return (
                 <section key={b.id} {...zoneProps(b.id)} aria-label={b.label}
-                  style={{ border: "1px solid " + LINE, borderRadius: 12, padding: 10, minHeight: 160, display: "flex", flexDirection: "column", gap: 8, background: WHITE }}>
+                  style={{ border: "1px solid " + LINE, borderRadius: 12, padding: 8, minHeight: 160, minWidth: 0, display: "flex", flexDirection: "column", gap: 8, background: WHITE }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{b.label}</span>
+                    <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{b.label}</span>
                     <span style={{ fontSize: 13, color: TEXT_MUTED }}>{here.length}</span>
                   </div>
                   <div style={{ fontSize: 13, color: TEXT_MUTED, marginTop: -4 }}>{b.blurb}</div>

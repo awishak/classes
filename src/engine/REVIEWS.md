@@ -1,53 +1,82 @@
 # How a review page is built
 
-Andrew, 2026-12-03, after the final pre-production review came out looking
-unlike the audio one: "you need to stick to a template every time we do this.
-i shouldn't have to reinvent how we do these reviews every time." This is the
-template. Every review of student work Claude reads follows it, and nothing on
-the page is designed fresh.
+Andrew, 2026-12-03: "any time we're going to review student work, it should be
+the same process for me reviewing it, the same look every time." Grading, TA
+work on pre-production, any read of student work: one frame, and nothing on
+the page is designed fresh. Next quarter, "you just do it the same way as
+before."
 
-The pages to copy are `audiostory/prepages.jsx` (the audio pre-production
-review, the first) and `exhibit/prefeedback.jsx` with `exhibit/pages.jsx`
-(the final pre-production review). Use their classes (`apr-*`, `aic-*`,
-`afb-*`, `stp`) and their components (`Shell`, `StudentPicker`, `Bars`,
-`Rate`, `NoteBody`). Add a class only for something neither page has.
+The frame is `ReviewFrame.jsx`. A review page hands it the students and the
+parts and draws only what goes inside a part. The first page in it is the
+final pre-production review (`exhibit/pages.jsx` ExhibitReview, with
+`exhibit/prefeedback.jsx` PreRead as one team's page). Copy those two.
 
-## His page, `?review`, top to bottom
+## The header, from the frame
 
-1. **The class summary.** One white card, "Claude's read, n teams". Counts as
-   a table with bars, never numbers in boxes.
-2. **The menu.** One student or team at a time, Previous and Next, the pick
-   kept in the address as `st=`. Opens on the first one waiting on him.
-3. **One card for the student or team**, in this order:
-   - Faces, names, and where the work stands.
-   - **Their idea in their words**: the title and the summary as written,
-     with the phrases Claude finds interesting marked. Marks are word for
-     word from their text.
-   - **Claude's three pieces of advice**, drawn the way the student will read
-     them (the purple box, numbered, each with a short title), with an Edit
-     chip. This sits up top.
-   - **Grades so far as pills**, one pill an assignment: green for A and
-     Complete, amber for B, C and late, red for the rest.
-   - His notes box. He often speaks his notes; Claude files them from the
-     transcript of his audio clip.
-   - **Claude's read** as ruled rows: the check and its mark on the left,
-     the student's own words quoted on the right, one line of reason, then
-     Works and Doesn't work and a box for one sentence of his.
-   - The presses (see their card, send, grade, approve).
-   - The student's work as written.
+- The title, and a chip per class when the same review runs in two classes.
+- Previous, the student menu, Next. Left and right arrow keys do the same.
+- One Sort button beside the menu, never a row of chips: Submitted (the
+  order they came in, the default), Status, Last name, First name, and
+  Ungraded only. The choice is remembered.
+- Class summary is the first entry of the menu, apart from the names.
+- A team with no name is first name and last initial: "Emma A. and Cate S."
 
-## The student's card
+## The symbol beside every name
 
-The audio feedback card (`afb-card`): the purple bar, From Dr. Ishak with
-Things to work on, his line to everyone, then green and amber tiles holding a
-mark and the student's own words. No sentence of Claude's read is on it.
+| State | Symbol |
+| --- | --- |
+| Nothing submitted | name grayed out, an empty dashed circle |
+| Submitted, waiting on him | a yellow dot |
+| Feedback sent, not approved | an amber arrow |
+| Graded | a green check |
+| Graded F, Incomplete or Not quite | a red X |
+| Late, on top of any of these | a clock: orange up to a day late, red past a day |
+
+## The drawer, top to bottom
+
+1. **Overview.** Faces big, the name big, then labeled facts with the value
+   in a chip: "Submitted:" the time and the late clock; "Status:" where the
+   work stands; "Past performance:" his five words from the Summary tab (All
+   great, All good, Fine, Worried, Should drop), never a letter and no list
+   of past grades (he took "Grades so far" out). The right side holds the grade: "Proposed:"
+   in a menu he can change, one line of why, then the presses.
+2. **Student summary.** Their title and summary as written, the interesting
+   phrases marked, word for word from their text.
+3. **TA feedback.** The three things to work on, drawn as the student will
+   read them, with an edit chip; then the checks as one table. Each check is
+   its own drawer line.
+4. **Your notes.** He often speaks his notes; they are filed from the
+   transcript.
+5. **Their work,** as written.
+
+A press on a drawer line scrolls there smoothly.
 
 ## Rules that hold on every review
 
-- **No small gray text.** Main ink, 16px or more. He banned it on 2026-12-03.
+- **It is TA feedback.** Never "Claude's read" on a page. He banned the
+  phrase on 2026-12-03: "This is not Claude's read. It is the TA work."
+- **No small gray text.** Main ink, 16px or more. The one gray thing is the
+  name of a student who has not submitted, which he asked for.
 - **Their words.** Quote the student; do not paraphrase them to him.
-- **Advice is encouraging, directive and clear** (his words, same day): say
-  what is working, then one thing to do, written as an instruction.
-- Student names and reads stay out of this repo: the private instructor
-  bucket, `private/`, or a folder outside the repo.
+- **Things to work on are holistic, encouraging and general** (his words,
+  2026-12-03, replacing the narrower advice of that morning). They read like
+  his own: "Projects that have more sources seem more credible."
+  "Additional interviews will add dynamism." Say what is working, then the
+  general principle, then a light pointer to this project.
+- **Root for or against.** The moral judgment is never "good" and "bad". It
+  is "who we might want to root for or against, at least in a subtle way."
+- **"Your part in this" quotes how they said they would make it their own,**
+  not a fact about them.
+- **Checks sit in one compact table,** a row a check: the check and its
+  mark, their words, why, his call. No ruled rows with white space.
+- **The proposed grade comes with one line of reason,** and he can change it.
+- Student names and TA feedback stay out of this repo: the private
+  instructor bucket, `private/`, or a folder outside the repo.
 - Nothing reaches a student until he presses the button.
+
+## Still on the old layout
+
+Grade Flow in Grades is next, by his order. Then the audio pre-production
+review and the older reviews (visual story, 3x5, team topics, Locker Room,
+Sit-Down 2). A demo with invented names is at
+`private/review-frame/demo.html?review&st=t1` under `npm run dev`.

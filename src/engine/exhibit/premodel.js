@@ -56,8 +56,9 @@ export const PRE_GROUPS = [
 // Andrew, 2026-12-03: "make it a box: 'reminder: while I didn't ask you yet
 // about ... make sure to implement it into your story, at least in a subtle
 // way' and if they did address it, give them credit." The words between are
-// his name for the part.
-export const MORAL_REMINDER = "Reminder: while I didn't ask you yet about who's good and bad in your story, make sure to implement it into your story, at least in a subtle way.";
+// his name for the part. Later that day, of "who's good and bad": "actually it
+// should be who we might want to root for or against, at least in a subtle way."
+export const MORAL_REMINDER = "Reminder: while I didn't ask you yet about who we might want to root for or against in your story, make sure to implement it into your story, at least in a subtle way.";
 
 // Andrew, 2026-12-03: a box that says "either something like good sources keep
 // building, sources need work, or remember for the final you should be very

@@ -51,6 +51,15 @@ function TheirSheet({ config, worksheetKey, student, theme, photo, photos = {}, 
     let alive = true, sheet = null;
     (async () => {
       try {
+        // A sheet that keeps its own files (the final project builder) has no
+        // worksheet row to read, so every student read "has not opened this
+        // worksheet" here. It mounts on the student's name alone.
+        const kept = localWorksheet(worksheetKey);
+        if (kept && kept.own) {
+          setState("own");
+          sheet = kept.mount(ref.current, { viewer: { id: student.email, name: student.name }, photo, photos, classmates, readOnly: true, peek: true, theme, classId: config.id, storageKey: config.storageKey });
+          return;
+        }
         const r = await fetch("/api/worksheet-submits", {
           method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
           body: JSON.stringify({ pin: savedPin(), groupKey: config.id, key: worksheetKey, viewer: student.email }),

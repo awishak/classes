@@ -277,6 +277,20 @@ let failedEarly = 0;
   cases.push(["submission page editor", <PageEditor config={{ ...cfg, accent: "#9f1239" }} asg={late} value={undefined} onChange={() => {}} />, "A link to your work"]);
 }
 
+// The final project's pre-production and the final both link to the builder.
+// A submitted pre-production is filed under "final-pre" and turns in that
+// challenge alone. Andrew, 2026-12-03: "once completed, remove from their
+// task list."
+{
+  const pre = { id: "final-pre", title: "Final pre-production document", due: "Dec 3", dueTime: "11:59 PM", instructionsUrl: "/comm999/worksheets/final-project" };
+  const fin = { id: "final", title: "Final project", due: "Dec 10", dueTime: "12:00 PM", instructionsUrl: "/comm999/worksheets/final-project" };
+  const cfg = { id: "comm999", term: "Fall 26", students: [{ name: "Ann A", email: "ann@x.edu" }, { name: "Bo B", email: "bo@x.edu" }], assignments: [pre, fin] };
+  const out = withWorksheetSubmits({ assignments: [pre, fin], assignmentLog: {} }, cfg, { "final-pre": [{ viewer_id: "ann@x.edu", submitted_at: "2026-12-03T18:00:00Z" }], "final-project": [] });
+  const subs = (id, n) => (out.assignmentLog?.[id]?.[n] || []).filter(e => e.type === "submission");
+  if (subs("final-pre", "Ann A").length !== 1 || subs("final-pre", "Ann A")[0].link !== "/comm999/worksheets/final-project?s=ann-a") { console.error("  FAIL  final pre-production: a submit does not turn in the challenge: " + JSON.stringify(subs("final-pre", "Ann A"))); failedEarly++; }
+  if (subs("final", "Ann A").length || subs("final-pre", "Bo B").length) { console.error("  FAIL  final pre-production: a submit turned in the final, or a student who did not submit"); failedEarly++; }
+}
+
 // Worktopia's Index: a thousand jobs, forty a category, none twice, and the
 // horrible ones none twice either. Andrew, 2026-10-01: "yes 1000."
 {
@@ -2506,7 +2520,7 @@ cases.push(["Theme picker, in the header", <ThemePicker theme="snapchat" onPick=
   warmClassData(cfg.storageKey, again);
   try {
     const html = renderToString(<GradeView config={cfg} />);
-    ["Not sorted yet", "Cy Twombly", "Hide grades", "Open Cy Twombly", "Exceptional", "Incomplete"].forEach(t => { if (!html.includes(t)) say("the page never showed " + JSON.stringify(t)); });
+    ["Not sorted yet", "Cy Twombly", "Hide grades", "Open Cy Twombly", "Incomplete"].forEach(t => { if (!html.includes(t)) say("the page never showed " + JSON.stringify(t)); });
   } catch (err) { say("the page threw: " + err.message); }
   try {
     const deckCard = unseenGrades(cfg, again, "Ada Lovelace")[0];
@@ -3402,7 +3416,7 @@ cases.push(["Theme picker, in the header", <ThemePicker theme="snapchat" onPick=
       if (!/<svg[^>]*aria-label="Not quite"/.test(nq) || !/Your grade: <strong[^>]*>Not quite</.test(nq)) say("Not quite has no yellow face, or no Your grade: Not quite");
       if (/<svg[^>]*aria-label="Incomplete"/.test(renderToString(<AssignmentCards config={byScale} data={scaled("incomplete-c")} name={N} go={noop} />))) say("Incomplete still wears the face that means Not quite");
       if (bucketsFor(byScale.assignments.find(x => x.id === "graded")).map(b => b.label).join("|") !== "Complete|Completed with Revisions|Late but complete|Not quite|Incomplete|Not submitted") say("a Complete challenge has the wrong columns");
-      if (bucketsFor({}).length !== 9) say("a challenge with no scale is not graded in letters");
+      if (bucketsFor({}).length !== 8 || bucketsFor({}).some(b => b.id === "exceptional") || bucketsFor({ id: "s2-memo" }).some(b => b.id === "revisions")) say("a challenge with no scale is not graded in letters");
       const gcfg = { ...cfg, storageKey: "smoke-complete-scale", profileTask: null, assignments: [{ id: "cx", title: "Exercise", due: "Sep 27", weight: 3, scale: "complete" }] };
       warmClassData(gcfg.storageKey, { assignments: gcfg.assignments, students: cfg.students });
       const gv = renderToString(<GradeView config={gcfg} />);

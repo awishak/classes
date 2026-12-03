@@ -6,7 +6,10 @@
 // they have not opened, a message from Dr. Ishak they have not read. When
 // nothing is new the section is not drawn, and the next class comes first.
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { Avatar } from "../Face.jsx";
+import { usePhotos } from "../photos.js";
+import { loadCards } from "../exhibit/client.js";
 import { nextClassFacts, nextMeeting, followingClassFacts } from "../HomeCards.jsx";
 import { isAway, idFor } from "../attendance.js";
 import { kindOf } from "../dayplan.js";
@@ -261,17 +264,37 @@ export function FinalProjectDoor({ config, data, review, now = Date.now() }) {
   const sheet = localWorksheet(FINAL_PROJECT_KEY);
   if (!sheet || !listedFor(sheet, config.id)) return null;
   const base = "/" + config.id + "/worksheets/" + FINAL_PROJECT_KEY;
-  if (review) return (
-    <a className="pt-door pt-focus" href={base + "?review"}>
+  if (review) return <ProgressDoor config={config} base={base} />;
+  if (!openTo(sheet, config.id, data, now) || now > Date.parse(FINAL_DUE)) return null;
+  return <DueBar href={base} name={FINAL_PROJECT_TITLE + ": open the builder"} say={"Locks " + untilWords(Date.parse(FINAL_DUE)) + ". Your work saves as you go."} />;
+}
+
+// His door to every project. Andrew, 2026-12-03, of a team pressing Submit
+// pre-production: "it should alert me on teh site." While a team is
+// submitted and not yet approved, the door turns amber, counts the teams in
+// the review page's own words and shows their faces, oldest submit first. It
+// reads again when the window comes back.
+function ProgressDoor({ config, base }) {
+  const [wait, setWait] = useState([]);
+  const [photos] = usePhotos(config.storageKey);
+  useEffect(() => {
+    let on = true;
+    const load = () => loadCards(config.id).then(g => { if (on) setWait((g.cards || []).filter(c => !c.staff && c.handed && !g.outlines?.[c.id]).sort((a, b) => a.handed - b.handed)); }).catch(() => {});
+    load();
+    window.addEventListener("focus", load);
+    return () => { on = false; window.removeEventListener("focus", load); };
+  }, [config.id]);
+  const n = wait.length;
+  return (
+    <a className={"pt-door pt-focus" + (n ? " pt-door-wait" : "")} href={base + "?review"}>
       <span className="pt-door-main">
-        <span className="pt-door-name">Final projects: every student's progress</span>
-        <span className="pt-door-say">Each project's checklist, pages, word count and last change, with a link to read the draft.</span>
+        <span className="pt-door-name">{n ? "Final pre-production: " + (n === 1 ? "1 team is" : n + " teams are") + " submitted and waiting on you" : "Final projects: every student's progress"}</span>
+        {n ? <span className="pt-door-faces">{wait.map(c => <span className="pt-door-team" key={c.id} title={(c.names || []).join(" and ")}>{(c.names || []).map(nm => <Avatar key={nm} profile={{ avatar: (photos || {})[nm] }} name={nm} accent={config.accent} size={40} />)}</span>)}</span>
+          : <span className="pt-door-say">Each project's checklist, pages, word count and last change, with a link to read the draft.</span>}
       </span>
       <span className="pt-door-go" aria-hidden="true">Open</span>
     </a>
   );
-  if (!openTo(sheet, config.id, data, now) || now > Date.parse(FINAL_DUE)) return null;
-  return <DueBar href={base} name={FINAL_PROJECT_TITLE + ": open the builder"} say={"Locks " + untilWords(Date.parse(FINAL_DUE)) + ". Your work saves as you go."} />;
 }
 
 export function PinBar({ data, go }) {
@@ -449,6 +472,11 @@ export function StudentHome({ config, data, update, blockOf, section, name, mark
 export const DOOR_CSS = `
 .pt-door{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:var(--pt-done);color:var(--pt-done-ink);text-decoration:none;box-shadow:0 0 0 1.5px var(--pt-done-ink)}
 .pt-door:hover{filter:brightness(.97)}
+.pt-door-wait{background:var(--pt-due);color:var(--pt-due-ink);box-shadow:0 0 0 1.5px var(--pt-due-ink)}
+.pt-door-wait .pt-door-go{background:var(--pt-due-ink);color:var(--pt-due)}
+.pt-door-faces{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.pt-door-team{display:inline-flex}
+.pt-door-team>*+*{margin-left:-10px}
 .pt-door-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .pt-door-name{font-size:19px;font-weight:700;line-height:1.25}
 .pt-door-say{font-size:14.5px;line-height:1.4;opacity:.9}

@@ -20,9 +20,13 @@ import Guide from "./guide.jsx";
 import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
 import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
-import { Shell, StudentPicker, pickedStudent, pickStudent } from "../audiostory/control.jsx";
+import { Shell, pickedStudent, pickStudent } from "../audiostory/control.jsx";
+import ReviewFrame, { teamName, shortName, lateLevel, usePerformance } from "../ReviewFrame.jsx";
+import { lateText } from "../lateness.js";
+import { checksOf, okOf } from "./premodel.js";
 import { Sec, Row, Btn, Chip } from "../portal/bits.jsx";
 import { usePhotos } from "../photos.js";
+import { Avatar } from "../Face.jsx";
 import { PreRead, PreSummary } from "./prefeedback.jsx";
 
 const NOTE_CSS = `
@@ -156,6 +160,19 @@ const stamp = (t) => (t ? new Date(t).toLocaleString("en-US", { weekday: "short"
 const WAY_SAY = { exhibit: "exhibit", film: "film", html: "own HTML" };
 const wayOf = (c) => (c.way === "film" ? "Film" : c.way === "html" ? "Own HTML" : `Exhibit, ${(c.pages || []).length} ${(c.pages || []).length === 1 ? "page" : "pages"}`);
 
+const STEP_CSS = `
+.xst{display:grid;gap:14px;padding:16px 18px;border-radius:16px;background:var(--surface-card,#fff);border:1px solid var(--line-soft,#ddd)}
+.xst-row{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:start}
+.xst-name{font-size:16px;font-weight:700;color:var(--text-primary,#111);display:flex;align-items:center;gap:8px;min-height:44px}
+.xst-n{font-size:15px;font-weight:700;min-width:28px;padding:2px 9px;border-radius:999px;text-align:center;background:var(--text-primary,#111);color:var(--surface-card,#fff)}
+.xst-faces{display:flex;flex-wrap:wrap;gap:8px}
+.xst-team{display:inline-flex;padding:3px;border:0;border-radius:999px;background:transparent}
+button.xst-team{cursor:pointer}
+button.xst-team:hover,.xst-team[aria-pressed="true"]{box-shadow:0 0 0 3px var(--text-primary,#111)}
+.xst-team>*+*{margin-left:-12px}
+@media (max-width:700px){.xst-row{grid-template-columns:1fr}}
+`;
+
 /** Every project in the class: where each stands, the outline, the checklist, Release and reopen. */
 export function ExhibitReview({ config, roster = [] }) {
   const [got, setGot] = useState(null), [err, setErr] = useState(""), [showWho, setShowWho] = useState(false);
@@ -165,6 +182,7 @@ export function ExhibitReview({ config, roster = [] }) {
   const load = () => loadGallery(config.id, true).then(setGot).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [photos] = usePhotos(config.storageKey);
+  const standing = usePerformance(config);
   if (err) return <Shell config={config}><p className="pt-sub">{err}</p></Shell>;
   if (!got) return null;
   const reads = got.reads || {}, pre = got.pre || {};
@@ -193,32 +211,43 @@ export function ExhibitReview({ config, roster = [] }) {
           {(c.memos || []).filter(m => !m.done).map(m => <span className="pt-text" key={m.id}><b>Note{m.by ? " from " + m.by : ""}, {stamp(m.at)}.</b> {m.text}</span>)}
           {(c.memos || []).some(m => m.done) && <span className="pt-text">{(c.memos || []).filter(m => m.done).length === 1 ? "1 note is marked done." : (c.memos || []).filter(m => m.done).length + " notes are marked done."}</span>}
   </>; };
-  const menu = cards.map(c => ({ id: c.id, name: (c.names || []).join(" and ") || "No name", status: rank(c) === 1 ? "Approved" : rank(c) === 0 ? "Waiting on you" : "Not submitted", c }));
-  const chosen = menu.find(m => m.id === who) || menu.find(m => m.status === "Waiting on you") || null;
+  const acts = (c) => <><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</>;
+  // What the frame's menu draws beside each team: nothing in, waiting on him,
+  // sent back, graded, or graded Not quite; and how late the first submit was.
+  const due = Date.parse(OUTLINE_DUE);
+  const stateOf = (c) => (got.outlines?.[c.id] ? (pre[c.id]?.grade === "notquite" ? "bad" : "done") : !c.handed ? "none" : pre[c.id]?.sent && new Date(pre[c.id].sent).getTime() >= c.handed ? "back" : "waiting");
+  const people = cards.map(c => { const first = c.handedFirst || c.handed || 0, ms = first ? Math.max(0, first - due) : 0;
+    return { id: c.id, name: teamName(c.names), first: (c.names || [])[0] || "", title: (c.names || []).join(" and "), state: stateOf(c), late: lateLevel(ms), lateText: lateText(ms), submitted: c.handed || 0, c }; });
+  const chosen = people.find(m => m.id === who) || null;
   const base = `/${config.id}/worksheets/final-project`;
-  return <Shell config={config}>
+  const partsOf = (c) => { const read = reads[c.id];
+    const sub = read ? [...checksOf(c.cls).filter(k => read.checks?.[k.k]).map(k => ({ id: "rf-ck-" + k.k, name: k.name, mark: okOf(read, pre[c.id], k.k) ? "ok" : "mid" })), { id: "rf-ck-sources", name: "Sources" }] : [];
+    return [{ id: "rf-overview", name: "Overview" }, { id: "rf-summary", name: "Student summary" }, { id: "rf-ta", name: "TA feedback", sub }, { id: "rf-notes", name: "Your notes" }, { id: "rf-work", name: "Their work" }]; };
+  const classes = ["comm3", "comm118"].includes(config.id) ? [["comm3", "COMM 3"], ["comm118", "COMM 118"]].map(([id, label]) => ({ label, href: `/${id}/worksheets/final-project?review`, on: id === config.id })) : [];
+  const summary = <>
     <style>{".aic .pt-meta,.aic .pt-sub,.aic .pt-quiet{font-size:16px;color:var(--text-primary)}"}</style>
     <div className="pt-stack">
-      <h1 className="pt-h1">{config.code} final projects</h1>
       <p className="pt-sub">Pre-production due {stamp(OUTLINE_DUE)}. Locks {stamp(FINAL_DUE)}. {cards.length} started{notStarted.length ? `, ${notStarted.length} not started` : ""}. {got.released ? "Released to the gallery." : "Not released."}</p>
+      <p className="pt-sub">{waitingOn === 1 ? "1 team is" : waitingOn + " teams are"} submitted and waiting on you, {approvedN} approved, {cards.length - waitingOn - approvedN} not submitted.</p>
     </div>
     <div className="pt-acts">
       {got.released ? <Btn kind="plain" onClick={() => release(false)}>Take back the release</Btn> : <Btn onClick={() => release(true)}>Release to the public gallery</Btn>}
       <Chip href={`/${config.id}/exhibits`}>The gallery</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits/blocks`}>What each block does</Chip><Chip href={base + "?control"}>How the builder works</Chip>
       <Chip on={showWho} onClick={() => setShowWho(x => !x)}>Who did what</Chip>
     </div>
-    <Sec name="Pre-production review" />
-    <div className="pt-stack">
-      <p className="pt-sub" style={{ color: "var(--text-primary)" }}>{waitingOn === 1 ? "1 team is" : waitingOn + " teams are"} submitted and waiting on you, {approvedN} approved, {cards.length - waitingOn - approvedN} not submitted. Submitted teams are first, in the order they submitted.</p>
+    {/* Andrew, 2026-12-03: "give me their avatars at eachs tep". Every face under the step its team is at; a press opens the team. */}
+    <style>{STEP_CSS}</style>
+    <div className="xst">
+      {[["Waiting on you", 0], ["Approved", 1], ["Not submitted", 2]].map(([say, r]) => { const at = cards.filter(c => rank(c) === r); return at.length ? <div className="xst-row" key={say}>
+        <span className="xst-name">{say}<span className="xst-n">{at.length}</span></span>
+        <span className="xst-faces">{at.map(c => <button type="button" className="xst-team pt-focus" key={c.id} title={(c.names || []).join(" and ")} aria-label={(c.names || []).join(" and ")} onClick={() => pick(c.id)}>{(c.names || []).map(n => <Avatar key={n} profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={44} />)}</button>)}</span>
+      </div> : null; })}
+      {notStarted.length > 0 && <div className="xst-row">
+        <span className="xst-name">Not started<span className="xst-n">{notStarted.length}</span></span>
+        <span className="xst-faces">{notStarted.map(n => <span className="xst-team" key={n} title={n}><Avatar profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={44} /></span>)}</span>
+      </div>}
     </div>
     <PreSummary cls={config.id} cards={cards} reads={reads} pre={pre} />
-    <StudentPicker people={menu} value={chosen ? chosen.id : ""} onPick={pick} />
-    <div className="pt-stack aic-cards">
-      {chosen ? <PreRead key={chosen.id} config={config} c={chosen.c} read={reads[chosen.id]} pre={pre[chosen.id]} grades={got.grades || {}} photos={photos} approved={!!got.outlines?.[chosen.id]} onDone={load}>
-        {work(chosen.c)}
-        {(chosen.c.pages || []).filter(x => x.name || x.plan).map((x, i) => <span className="pt-text" key={i}><b>Page {i + 1}, {x.name || "no name"}.</b> {x.plan || ""}</span>)}
-      </PreRead> : null}
-    </div>
     <Sec name="Projects" />
     <div className="pt-stack">
       {cards.length === 0 && <div className="pt-row off"><div className="pt-main"><span className="pt-title say">Nobody has started a project yet.</span></div></div>}
@@ -227,12 +256,21 @@ export function ExhibitReview({ config, roster = [] }) {
           <span className="pt-title">{c.headline || "No headline yet"}</span>
           <span className="pt-meta">{(c.names || []).join(" and ")} · {wayOf(c)} · {(c.words || 0).toLocaleString("en-US")} words · Last change {stamp(c.updated)}</span>
           {work(c)}
-          <span className="pt-acts"><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</span>
+          <span className="pt-acts">{acts(c)}</span>
         </Row>; })}
     </div>
     {notStarted.length > 0 && <><Sec name="Not started" />
       <div className="pt-row off"><div className="pt-main"><span className="pt-text">{notStarted.join(", ")}</span></div></div></>}
-  </Shell>;
+  </>;
+  return (
+    <ReviewFrame config={config} title={config.code + " · Final pre-production"} classes={classes} people={people} others={notStarted.map(shortName)} value={who} onPick={pick} parts={chosen ? partsOf(chosen.c) : []} summary={summary}>
+      {chosen ? <PreRead key={chosen.id} config={config} c={chosen.c} read={reads[chosen.id]} pre={pre[chosen.id]} photos={photos} approved={!!got.outlines?.[chosen.id]} onDone={load} standing={standing}>
+        <span className="pt-acts">{acts(chosen.c)}</span>
+        {work(chosen.c)}
+        {(chosen.c.pages || []).filter(x => x.name || x.plan).map((x, i) => <span className="pt-text" key={i}><b>Page {i + 1}, {x.name || "no name"}.</b> {x.plan || ""}</span>)}
+      </PreRead> : null}
+    </ReviewFrame>
+  );
 }
 
 const RULES = [
@@ -250,13 +288,14 @@ const RULES = [
     "Pre-production lists every topic approved for the team, a pair's six at most. The team picks one and can write a modification under the list. A student with no approved topic gets the write-in box alone. In COMM 3 the list is every topic off the team's sheets, each marked Approved or Not approved yet, with who the student is working with above the list and one more question under the list, seen only by the makers and Dr. Ishak. Under the summary COMM 3 answers seven questions from the visual story and audio story pre-productions, whichever way the project is made, and pre-production is Done only with all of them answered.",
     "Under the summary COMM 118 answers five questions: what will make the project unique, what concepts it connects to from class, how the team defines those concepts, what new information would surprise people, and who is being interviewed, when and why. Pre-production is Done only with all five answered, whichever way the project is made.",
     "Submit pre-production is the button at the bottom of the step, in both classes. It can be pressed at any time, and the server writes the time. If pre-production is not Done, the builder first asks: \"Are you sure? You haven't completed everything. It's okay to submit now and fix later if you'd like to, but better to submit when completed.\" Submit now sends it, Keep working does not. The review row still says not done yet beside the submit time. A team can press it again after a change; the review page shows the latest time and the first one. It can be pressed after December 3, and the time shows that.",
+    "A submit does three more things. The Final pre-production challenge reads as turned in for every maker on the team, so the challenge leaves their to-do list and counts on To Grade. The Final projects door on the instructor's home turns amber, says how many teams are submitted and waiting, and shows their faces until each is approved. And the review page lists every face under the step its team is at: Waiting on you, Approved, Not submitted, Not started.",
     "Until Mark pre-production complete is pressed for a team on the review page, pre-production is the only step that team sees. Pressing the chip again closes the other steps.",
     "Due Thursday, December 3, at 11:59 PM. The review page says Done once a topic picked or written in, a headline, a summary and a plan on every page are there.",
     "Nothing locks on December 3. Pre-production is the skeleton the student keeps building on, in the same file.",
   ]],
   ["The pre-production review", [
-    "The review page follows the audio pre-production review. A table with bars counts each check across the teams read so far. Under the table a menu picks one team at a time, with Previous and Next; teams that have submitted come first, in the order they submitted, then the approved teams, then everyone else by name. The page opens on the first team waiting.",
-    "A team's card opens with the students' pictures, the team's headline and its summary as written, with the phrases Claude finds interesting marked. Then their grades so far, the instructor's notes, Claude's read of the team, anything flagged for the instructor alone, what the team has changed since the read, and at the bottom the team's pre-production as written.",
+    "The review page is drawn in the review frame every review uses. The header holds a menu of the teams with Previous and Next, and one Sort button for Submitted, Status, Last name, First name and Ungraded only. Beside each team: a yellow dot when it is waiting on the instructor, an amber arrow when feedback went back without an approval, a green check when graded, a red X for Not quite, a gray name when nothing is submitted, and a clock when the first submit was late, orange up to a day and red past a day. The page opens on the first team waiting, in the order they submitted. Class summary is the first entry of the menu: a table with bars counts each check across the teams with TA feedback so far.",
+    "A team's page has a drawer on the left that scrolls to each part. Overview: the students' pictures and names, when the work came in, where it stands, each student's past performance in words, and on the right the proposed grade with one line of why, Approve and Send feedback. Student summary: the team's headline and its summary as written, with the interesting phrases marked. TA feedback: the things to work on, then the checks as one table, anything flagged for the instructor alone, and what the team has changed since the feedback was written. Then the instructor's notes and the team's pre-production as written.",
     "Each check has a mark, the team's own words, and the reason for the mark. Works and Doesn't work change the mark. One sentence typed under a check shows on the team's card.",
     "COMM 3 is checked on its pages, the tie to social justice, the four parts of a frame (define the problem, diagnose the cause, make a moral judgment, suggest a remedy), the interview, and the student's own part. COMM 118 is checked on its pages, the concepts from class, three concepts named, the definitions, what makes the project unique, and the interview.",
     "Nothing on pre-production asks for a moral judgment. A team that made one gets a checkmark. A team that did not gets a reminder in place of a mark.",
@@ -264,10 +303,10 @@ const RULES = [
     "Things to work on starts as Claude's draft and is the instructor's to edit. The note is his alone.",
     "A team sees nothing until Send feedback or Approve is pressed. Send feedback shows the team its card and leaves the team on pre-production. Approve shows the card, opens the rest of the builder for that team, and writes and releases the grade for the Final pre-production document: Complete, Late but complete when the first submit came after the deadline, or Not quite when that is picked.",
     "If other cards on that grade board are sorted and not yet released, Approve puts the team's card on the board and releases nothing, and says so.",
-    "The card sits at the top of the builder on every step, with a Hide button. Claude's read of the team and the reasons for the marks are never on the card.",
+    "The card sits at the top of the builder on every step, with a Hide button. The TA feedback written for the instructor and the reasons for the marks are never on the card.",
   ]],
   ["Saving and the deadline", [
-    "There is no hand-in button. The builder saves about a second after each change.",
+    "The final itself has no hand-in button. The builder saves about a second after each change.",
     "When two partners edit at once, each save is merged with the other: the newer copy of each block, page and source wins, and a deleted thing stays deleted.",
     "At 12:00 PM on Thursday, December 10, the server stops taking saves and uploads. What is there is the final.",
     "Reopen for a day, on the review page after the deadline, lets one project save again for 24 hours.",

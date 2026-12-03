@@ -40,6 +40,14 @@ export const worksheetOf = (asg, config) => {
   return null;
 };
 
+// The key an assignment's hand-ins are filed under. It is the worksheet's own
+// key, but for one: the Final pre-production challenge and the final both
+// link to the builder (final-project), and a submit of pre-production must
+// not read as the final turned in. api/exhibit.js files those rows under
+// "final-pre". Andrew, 2026-12-03, of pre-production: "once completed, remove
+// from their task list."
+export const handKey = (asg, ws) => (ws.key === "final-project" ? (asg?.id === "final-pre" ? "final-pre" : "") : ws.key);
+
 const alive = (log) => (log || []).filter(e => !e.deleted);
 
 // The class with each linked worksheet's submits in its assignmentLog.
@@ -76,7 +84,7 @@ export function withWorksheetSubmits(data, config, sheets) {
     const pathOf = (link) => String(link || "").replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
     const toSheet = (link) => pathOf(link) === pathOf(base);
     const byName = new Map(rosterOf(config, data).map(s => [String(s.name || "").trim().toLowerCase(), s]));
-    (sheets[ws.key] || []).forEach(sh => {
+    (sheets[handKey(asg, ws)] || []).forEach(sh => {
       const owner = byEmail.get(sh.viewer_id);
       if (!owner || !sh.submitted_at) return;
       // A sheet that names a group (3x5) is a submission for each of them,
@@ -121,7 +129,7 @@ export function withWorksheetSubmits(data, config, sheets) {
 // the page sat open shows up on return.
 export function useWorksheetSheets(config, data) {
   const keys = useMemo(() => {
-    const list = (data?.assignments || config.assignments || []).map(a => worksheetOf(a, config)).filter(w => w && w.classId === config.id).map(w => w.key);
+    const list = (data?.assignments || config.assignments || []).map(a => { const w = worksheetOf(a, config); return w && w.classId === config.id ? handKey(a, w) : ""; }).filter(Boolean);
     return [...new Set(list)].sort().join(",");
   }, [data?.assignments, config]);
   const [sheets, setSheets] = useState(null);

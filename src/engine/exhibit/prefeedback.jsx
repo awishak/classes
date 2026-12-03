@@ -17,8 +17,10 @@ import { Rate, Bars, REVIEW_CSS } from "../audiostory/prepages.jsx";
 import { Avatar } from "../Face.jsx";
 import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
-import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf, gradeFor } from "./premodel.js";
+import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
 import { savePre } from "./client.js";
+import { Part, Fact, Pill, Clock, lateLevel, shortName, PERF_TONE } from "../ReviewFrame.jsx";
+import { lateText } from "../lateness.js";
 
 const PF_CSS = `
 .pf{container-type:inline-size;margin:0 0 22px;text-align:left;color:var(--text-primary,#1c1917);font-family:var(--font-body,'Outfit',-apple-system,BlinkMacSystemFont,sans-serif)}
@@ -108,7 +110,41 @@ const PR_CSS = `
 .pr .pr-acts{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:10px 14px;align-items:center}
 .pr-work{display:flex;flex-direction:column;gap:10px;font-size:17px;line-height:1.5}
 .pr-work .pt-text{font-size:17px;color:var(--text-primary)}
+.pr.rf-doc{display:flex;flex-direction:column;gap:20px}
+.pr .rf-sec .apr-read{padding-top:0}
+.pr-perf{display:flex;flex-direction:column;gap:8px}
+.pr-table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.4;table-layout:fixed}
+.pr-table thead th{text-align:left;font-size:16px;font-weight:700;padding:0 14px 8px 0;border-bottom:1px solid var(--line-strong)}
+.pr-table thead th:nth-child(1){width:17%}
+.pr-table thead th:nth-child(2){width:33%}
+.pr-table thead th:nth-child(3){width:24%}
+.pr-table tbody th,.pr-table tbody td{vertical-align:top;text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line-soft)}
+.pr-table tbody th{font-weight:700}
+.pr-table tbody tr>:last-child{padding-right:0}
+.pr-ck{display:block;margin-bottom:6px}
+.pr-cell{margin:0;overflow-wrap:anywhere}
+.pr-cell+.pr-cell{margin-top:6px}
+.pr-q{font-family:var(--pt-serif);font-size:17px}
+.pr-call{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.aic .pr-table .apr-note.pr-one::placeholder{color:var(--text-primary);opacity:1}
+.pr-call .pt-chip{min-height:34px;padding:0 12px;font-size:15px}
+.aic .pr-table .apr-note.pr-one{min-height:38px;padding:6px 12px;font-size:16px}
+@media (max-width:900px){.pr-table,.pr-table tbody,.pr-table tr,.pr-table th,.pr-table td{display:block;width:auto}.pr-table thead{display:none}.pr-table tbody th,.pr-table tbody td{border:0;padding:4px 0}.pr-table tbody tr{padding:10px 0;border-bottom:1px solid var(--line-soft)}}
+.pr-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pr .rf-sec>.apr-quote{border-left-color:var(--line-strong)}
 `;
+/**
+ * The grade the review proposes and one line of why. Andrew, 2026-12-03, on
+ * who proposes: Claude, "with one line of reason"; he changes it in the menu.
+ * A read that carries its own proposal (read.propose) wins; otherwise the
+ * rule is his: thin is Not quite, a late first submit is Late but complete.
+ */
+export function proposalOf(c, read, lateMs) {
+  if (read?.propose?.grade && PRE_GRADES.some(([b]) => b === read.propose.grade)) return { grade: read.propose.grade, why: read.propose.why || "" };
+  if (!c.outline) return { grade: "notquite", why: "Pre-production is not done: a required part is still empty." };
+  if (lateMs > 0) return { grade: "late-c", why: "Every required part is filled in. The first submit was " + lateText(lateMs) + "." };
+  return { grade: "complete", why: "Every required part is filled in and it came in on time." };
+}
 // A team's words with the picked phrases marked. A phrase that is no longer in the words marks nothing.
 function marked(text, picks) {
   const s = String(text || "").trim();
@@ -118,7 +154,6 @@ function marked(text, picks) {
   if (at < s.length) out.push(s.slice(at));
   return out;
 }
-const toneOf = (letter) => { const l = String(letter || "").trim().toLowerCase(); return /^a|^complete$/.test(l) ? "" : /^[bc]|late/.test(l) ? "mid" : "low"; };
 const stamp =(t) => (t ? new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const FIELD_SAY = { headline: "Headline", summary: "Summary", topic: "Topic", way: "Kind of project", part: PART_SAY, pages: "Pages" };
 
@@ -133,11 +168,13 @@ function changedSince(c, read) {
   return Object.keys(snap).filter(k => String(snap[k] || "").trim() !== String(now[k] ?? "").trim()).map(k => [say(k), snap[k], now[k] ?? ""]);
 }
 
-/** Claude's read of one team, his notes and calls, and the two presses. Sits above the team's work on the review page. */
-export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {}, approved, onDone, children }) {
+/** One team inside the review frame: Overview with the grade, their summary, the TA feedback, his notes, their work. */
+export function PreRead({ config, c, read, pre: saved, photos = {}, approved, onDone, standing = () => null, children }) {
   const [pre, setPre] = useState(saved || {});
   const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [edit, setEdit] = useState(false);
-  const [grade, setGrade] = useState(saved?.grade || gradeFor(c.handedFirst || c.handed, OUTLINE_DUE));
+  const firstIn = c.handedFirst || c.handed || 0, lateMs = firstIn ? Math.max(0, firstIn - Date.parse(OUTLINE_DUE)) : 0;
+  const prop = proposalOf(c, read, lateMs);
+  const [grade, setGrade] = useState(saved?.grade || prop.grade);
   const timer = useRef(null), waiting = useRef({});
   useEffect(() => () => clearTimeout(timer.current), []);
   const send = async (change, after) => {
@@ -158,93 +195,107 @@ export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {},
   const first = names.map(n => n.split(" ")[0]).join(" and ");
   const checks = read ? checksOf(c.cls).filter(k => read.checks?.[k.k]) : [];
   const yes = checks.filter(k => okOf(read, pre, k.k)).length;
-  const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Submitted " + stamp(c.handed) + ", waiting on you" : "Started, not submitted";
+  const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent && pre.sent >= (c.handed || 0) ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Waiting on you" : "Started, not submitted";
+  const tone = approved ? (pre.grade === "notquite" ? "low" : "ok") : c.handed ? "mid" : "";
   return (
-    <article className={"pt-row aic-card pr" + (approved ? "" : " due")}>
+    <div className="pr rf-doc">
       <style>{REVIEW_CSS + FEEDBACK_CSS + PR_CSS}</style>
-      <div className="aic-head">
-        <div className="aic-who">
-          <span className="pr-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={56} />)}</span>
-          <div className="pt-main">
-            <p className="pt-title">{names.join(" and ")}</p>
-            <p className="pr-ink"><b>{state}</b></p>
+      <Part id="rf-overview" name="Overview" className="rf-over">
+        <div className="rf-id">
+          <span className="rf-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={132} />)}</span>
+          <h3 className="rf-name">{names.join(" and ")}</h3>
+          <div className="rf-facts">
+            <Fact label="Submitted">
+              {firstIn ? <Pill>{stamp(firstIn)}</Pill> : <Pill>Not submitted</Pill>}
+              {lateMs ? <Pill tone={lateLevel(lateMs) === 2 ? "low" : "mid"}><Clock level={lateLevel(lateMs)} />{lateText(lateMs)}</Pill> : null}
+              {c.handed && c.handed !== firstIn ? <Pill>Submitted again {stamp(c.handed)}</Pill> : null}
+            </Fact>
+            <Fact label="Status"><Pill tone={tone}>{state}</Pill></Fact>
+            <Fact label="Past performance">
+              <span className="pr-perf">{names.map(n => { const st = standing(n); return <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who">{shortName(n)}</span> : null}{st ? <Pill tone={PERF_TONE[st.id]}>{st.label}</Pill> : <Pill>Nothing graded yet</Pill>}</span>; })}</span>
+            </Fact>
           </div>
         </div>
-      </div>
+        {/* Andrew, 2026-12-03: "Grade should be part of overview. Use that right side space." */}
+        <div className="rf-grade">
+          <Fact label={approved && pre.grade ? "Grade" : "Proposed"}>
+            <select aria-label="Grade" className="rf-sel pt-focus" value={grade} onChange={e => setGrade(e.target.value)}>{PRE_GRADES.map(([b, say]) => <option key={b} value={b}>{say}</option>)}</select>
+          </Fact>
+          {prop.why ? <p className="rf-why">{prop.why}</p> : null}
+          <div className="rf-acts">
+            <Btn disabled={busy} onClick={() => send({ ...flush(), approve: true, grade }, "Approved. Their builder is open and the grade is released.")}>{approved ? "Approve again" : "Approve"}</Btn>
+            <Btn kind="plain" disabled={busy} onClick={() => send({ ...flush(), send: true }, "Feedback sent. They stay on pre-production.")}>{pre.sent ? "Send again" : "Send feedback, not approved"}</Btn>
+          </div>
+          <span className="rf-said" role="status">{said}</span>
+        </div>
+      </Part>
       {/* Andrew, 2026-12-03: "i also want to see their summary of their idea at
           the top, make it clear, and you highlight the interesting parts of it,"
-          then "but i want to see their words." Their headline and summary as
-          written; the marked phrases are read.hl, Claude's picks, each one
-          word for word from the summary. */}
-      <div className="apr-own">
-        <h2 className="apr-rt">{c.headline || "No headline yet"}</h2>
+          then "but i want to see their words." The marked phrases are read.hl,
+          each one word for word from the summary. */}
+      <Part id="rf-summary" name="Student summary">
+        <h3 className="apr-rt">{c.headline || "No headline yet"}</h3>
         {c.summary ? <blockquote className="apr-quote">{"“"}{marked(c.summary, read?.hl)}{"”"}</blockquote> : <p className="apr-say"><b>No summary yet.</b></p>}
-      </div>
-      {/* Andrew, 2026-12-03: "give me your 3 pieces of advice up top like last
-          time," drawn the way the team will read them, and "when i ask for
-          grades, make them easy to read pills." */}
-      <div className="apr-own">
+      </Part>
+      {/* Andrew, 2026-12-03: "Never say Claude's read ... it is the TA work.
+          So TA feedback and Claude's read should maybe be together." The
+          things to work on, drawn as the team reads them, then every check. */}
+      <Part id="rf-ta" name="TA feedback">
         <div className="afb-card">
           <div className="afb-from">
-            <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Claude's advice, a draft"}</h3>
+            <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Things to work on, a draft"}</h3>
             <NoteBody note={workOf(read, pre) || "Nothing drafted yet."} />
           </div>
         </div>
-        <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the advice"}</Chip></div>
+        <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the things to work on"}</Chip><Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip></div>
         {edit ? <textarea aria-label="Things to work on" className="apr-note pt-focus" rows={8} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} /> : null}
-      </div>
-      <div className="apr-own">
-        <h3 className="apr-pl">Grades so far</h3>
-        {names.map(n => <div className="pr-grades" key={n}><span className="pr-who">{n}</span>{(grades[n] || []).length ? grades[n].map((g, i) => <span className={"pr-g " + toneOf(g.letter)} key={i}>{g.title} <b>{g.letter}</b></span>) : <span className="pr-ink">None released.</span>}</div>)}
-      </div>
-      <div className="apr-notes">
-        <label className="apr-pl" htmlFor={"pr-note-" + c.id}>{"Your notes for " + first}</label>
-        <textarea id={"pr-note-" + c.id} className="apr-note pt-focus" rows={4} value={pre.note || ""} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, note: v })); later({ note: v }); }} />
-      </div>
-      {read ? (
-        <div className="apr-read">
-          <div className="apr-rh"><h2 className="apr-rt">Claude's read</h2><span className="apr-n">{yes} of {checks.length} yes</span></div>
-          {read.mine?.good ? <p className="apr-lede">{read.mine.good}</p> : null}
-          {(read.mine?.flags || []).length ? <p className="apr-lede"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
-          {changed.length ? <p className="apr-lede"><b>Changed since this read.</b> {changed.map(([say, was, now]) => say + ": was “" + (was || "blank") + "”, now “" + (now || "blank") + "”").join(". ")}</p> : null}
-          {checks.map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
-            return (
-              <section className={"apr-row " + (ok ? "apr-meets" : "apr-partly")} key={k.k}>
-                <div className="apr-side">
-                  <h3 className="apr-pl">{k.name}</h3>
-                  <Rate ok={ok} />
-                </div>
-                <div className="apr-main">
-                  {r.list ? <p className="apr-say">{r.list.join(" · ")}</p> : null}
-                  {r.quote ? <blockquote className="apr-quote">{"“"}<mark className="apr-hl">{r.quote}</mark>{"”"}</blockquote> : null}
-                  {r.why ? <p className="apr-say">{r.why}</p> : null}
-                  {k.k === "moral" && !ok ? <p className="apr-say">They get the reminder: {MORAL_REMINDER}</p> : null}
-                  <div className="pt-chips"><Chip on={his.ok === true} onClick={() => call(k.k, true)}>Works</Chip><Chip on={his.ok === false} onClick={() => call(k.k, false)}>Doesn't work</Chip></div>
-                  <label>One sentence from you, shown on their card<input className="apr-note pr-one pt-focus" type="text" value={his.say || ""} onChange={e => sayOf(k.k, e.target.value)} /></label>
-                </div>
-              </section>
-            ); })}
-          <section className="apr-row apr-fact">
-            <div className="apr-side"><h3 className="apr-pl">Sources</h3></div>
-            <div className="apr-main">
-              {read.sourcesWhy ? <p className="apr-say">{read.sourcesWhy}</p> : null}
-              <div className="pt-chips">{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div>
-              <p className="apr-say">They read: {SOURCE_LINES[src]}</p>
-            </div>
-          </section>
-        </div>
-      ) : <p className="apr-lede"><b>Not read yet.</b></p>}
-      <div className="apr-notes pr-acts">
-        <Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip>
-        <Btn kind="plain" disabled={busy} onClick={() => send({ ...flush(), send: true }, "Feedback sent. They stay on pre-production.")}>{pre.sent ? "Send again" : "Send feedback, not approved"}</Btn>
-        <label className="pr-ink">Grade <select className="apr-note pr-pick" value={grade} onChange={e => setGrade(e.target.value)}>{PRE_GRADES.map(([b, say]) => <option key={b} value={b}>{say}</option>)}</select></label>
-        <Btn disabled={busy} onClick={() => send({ ...flush(), approve: true, grade }, "Approved. Their builder is open and the grade is released.")}>{approved ? "Approve again" : "Approve"}</Btn>
-        <span className="pr-ink" role="status"><b>{said}</b></span>
-      </div>
-      {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
-      <p className="apr-work">{first + "'s pre-production, as written"}</p>
-      <div className="pr-work">{children}</div>
-    </article>
+        {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
+        {read ? (
+          <div className="apr-read">
+            <p className="apr-lede"><b>{yes} of {checks.length} yes.</b>{read.mine?.good ? " " + read.mine.good : ""}</p>
+            {(read.mine?.flags || []).length ? <p className="apr-lede"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
+            {changed.length ? <p className="apr-lede"><b>Changed since the TA feedback was written.</b> {changed.map(([say, was, now]) => say + ": was “" + (was || "blank") + "”, now “" + (now || "blank") + "”").join(". ")}</p> : null}
+            {/* Andrew, 2026-12-03: "why so much white space, why not things in
+                table format? compact it to a table." One row a check. */}
+            <table className="pr-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">Their words</th><th scope="col">Why</th><th scope="col">Your call</th></tr></thead>
+              <tbody>
+                {checks.map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
+                  return (
+                    <tr id={"rf-ck-" + k.k} className={ok ? "apr-meets" : "apr-partly"} key={k.k}>
+                      <th scope="row"><span className="pr-ck">{k.name}</span><Rate ok={ok} /></th>
+                      <td>
+                        {r.list ? <p className="pr-cell">{r.list.join(" · ")}</p> : null}
+                        {r.quote ? <p className="pr-cell pr-q">{"“"}<mark className="apr-hl">{r.quote}</mark>{"”"}</p> : null}
+                      </td>
+                      <td>
+                        {r.why ? <p className="pr-cell">{r.why}</p> : null}
+                        {k.k === "moral" && !ok ? <p className="pr-cell">They get the reminder: {MORAL_REMINDER}</p> : null}
+                      </td>
+                      <td>
+                        <div className="pr-call"><Chip on={his.ok === true} onClick={() => call(k.k, true)}>Works</Chip><Chip on={his.ok === false} onClick={() => call(k.k, false)}>Doesn't work</Chip></div>
+                        <input aria-label={"One sentence from you on " + k.name + ", shown on their card"} placeholder="One sentence, shown on their card" className="apr-note pr-one pt-focus" type="text" value={his.say || ""} onChange={e => sayOf(k.k, e.target.value)} />
+                      </td>
+                    </tr>
+                  ); })}
+                <tr id="rf-ck-sources">
+                  <th scope="row"><span className="pr-ck">Sources</span></th>
+                  <td><p className="pr-cell">They read: {SOURCE_LINES[src]}</p></td>
+                  <td>{read.sourcesWhy ? <p className="pr-cell">{read.sourcesWhy}</p> : null}</td>
+                  <td><div className="pr-call">{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="apr-lede"><b>The TA has not read this one yet.</b></p>}
+      </Part>
+      <Part id="rf-notes" name={"Your notes for " + first}>
+        <textarea aria-label={"Your notes for " + first} className="apr-note pt-focus" rows={4} value={pre.note || ""} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, note: v })); later({ note: v }); }} />
+      </Part>
+      <Part id="rf-work" name="Their work">
+        <div className="pr-work">{children}</div>
+      </Part>
+    </div>
   );
 }
 
@@ -256,9 +307,9 @@ export function PreSummary({ cls, cards, reads, pre }) {
   const srcs = Object.keys(SOURCE_LINES).map(k => [SOURCE_SAY[k], read.filter(c => (pre[c.id]?.src || reads[c.id].sources || "none") === k).length]);
   const n = read.length;
   return (
-    <section className="apr-sum pr" aria-label="Claude's read of the class">
+    <section className="apr-sum pr" aria-label="TA feedback across the class">
       <style>{REVIEW_CSS + PR_CSS}</style>
-      <h2 className="apr-rt">Claude's read, {n} {n === 1 ? "team" : "teams"}</h2>
+      <h2 className="apr-rt">TA feedback, {n} {n === 1 ? "team" : "teams"}</h2>
       <table className="apr-bars apr-vt">
         <thead><tr><th /><th scope="col">Yes</th><th scope="col">Could be better</th><th /></tr></thead>
         <tbody>

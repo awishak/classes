@@ -20,6 +20,8 @@ export const loadMine = (classId, as) => call("GET", { class: classId, mine: 1, 
 export const loadOne = (classId, id, preview) => call("GET", { class: classId, id, preview });
 export const loadNotes = (classId, id) => call("GET", { class: classId, id, notes: 1 });
 export const loadGallery = (classId, all) => call("GET", { class: classId, gallery: 1, all: all ? 1 : "" });
+// Every project as a card for him, without the reads, notes and grades the review page adds.
+export const loadCards = (classId) => call("GET", { class: classId, gallery: 1, all: 1, light: 1 });
 export const saveDoc = (classId, doc, as) => call("POST", { class: classId }, { op: "save", doc, as });
 export const sendNote = (classId, note) => call("POST", { class: classId }, { op: "note", ...note });
 export const dropNote = (classId, note, as) => call("POST", { class: classId }, { op: "noteGone", note, as });
