@@ -417,7 +417,9 @@ themselves. a notes drawer".
 - **Notes.** A Notes button in the builder's top row opens a drawer over the
   left panel. Notes are `doc.memos`, each `{ id, by, text, done, at }`, merged
   one by one like sources (model.js mergeDocs) and cut from publicDoc. A dot on
-  the button means a note is still open. He cannot read the notes anywhere yet.
+  the button means a note is still open. Asked whether he wants to read the
+  notes, he said "yes": the review row shows open notes in full and counts the
+  finished ones (api/exhibit.js cardOf sends `memos` to him alone).
 
 ## 2 December 2026, evening: the block guide
 

@@ -192,6 +192,9 @@ export function ExhibitReview({ config, roster = [] }) {
           <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
           {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
+          {/* Andrew, 2026-12-02, asked whether he wants to read the makers' notes: "yes". Open notes in full, finished ones as a count. */}
+          {(c.memos || []).filter(m => !m.done).map(m => <span className="pt-text" key={m.id}><b>Note{m.by ? " from " + m.by : ""}, {stamp(m.at)}.</b> {m.text}</span>)}
+          {(c.memos || []).some(m => m.done) && <span className="pt-text">{(c.memos || []).filter(m => m.done).length === 1 ? "1 note is marked done." : (c.memos || []).filter(m => m.done).length + " notes are marked done."}</span>}
           <span className="pt-acts"><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</span>
         </Row>; })}
     </div>
@@ -239,7 +242,7 @@ const RULES = [
     "The checklist never blocks anything. It shows the student, and the review page, what is still missing.",
   ]],
   ["Sharing and release", [
-    "The builder has a Notes drawer: notes the makers leave for each other, or for themselves. The notes are saved in the project's file and never reach the public page.",
+    "The builder has a Notes drawer: notes the makers leave for each other, or for themselves. The notes are saved in the project's file and never reach the public page. The review page shows each project's open notes in full and says how many are marked done.",
     "Each project has a private preview link. Anyone holding the link can read the draft and leave a note on any block.",
     "A reader who is signed in is named from the roster. Anyone else types a name. Only the makers and the instructor see the notes.",
     "Nothing appears in the class gallery until Release is pressed on the review page. Take back the release hides every project again.",
