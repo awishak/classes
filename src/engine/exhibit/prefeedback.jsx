@@ -166,7 +166,7 @@ function saidFor(c, quote, keys, read) {
   return by.length ? by : all;
 }
 // The things to work on as points: [{ title, text }]. A line with no number is a point with no title.
-const pointsOf = (note) => String(note || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(b => { const m = b.match(/^\d+\.\s+([\s\S]*)$/), body = m ? m[1] : b, t = body.match(/^([A-Z][A-Za-z, ]{2,40}):\s+([\s\S]*)$/); return { title: t ? t[1] : "", text: t ? t[2] : body }; });
+const pointsOf = (note) => String(note || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(b => { const m = b.match(/^\d+\.\s+([\s\S]*)$/), body = m ? m[1] : b, t = body.match(/^([A-Z][A-Za-z, ]{2,40}):\s+([\s\S]*)$/); return { title: t ? t[1] : "", text: t ? t[2] : body, num: !!m }; });
 
 /**
  * The grade the review proposes and one line of why. Andrew, 2026-12-03, on
@@ -288,7 +288,10 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
         <div className="afb-card">
           <div className="afb-from">
             <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Things to work on, a draft"}</h3>
-            {points.length ? <div className="afb-body"><ol className="afb-list">{points.map((pt, i) => <li key={i}><button type="button" className="rf-src pt-focus pr-pt" onClick={() => setWords({ title: pt.title || "Things to work on", quote: read?.workFrom?.[i] || "", blocks: saidFor(c, read?.workFrom?.[i], workKeys(pt.title), read) })}>{pt.title ? <b className="afb-t">{pt.title}</b> : null}<span>{pt.text}</span></button></li>)}</ol></div> : <NoteBody note="Nothing drafted yet." />}
+            {points.length ? <div className="afb-body">
+              {points.filter(pt => !pt.num).map((pt, i) => <p className="afb-p" key={"t" + i}><button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "What is working", quote: read?.topFrom || "", blocks: saidFor(c, read?.topFrom, null, read) })}>{pt.text}</button></p>)}
+              <ol className="afb-list">{points.filter(pt => pt.num).map((pt, i) => <li key={i}><button type="button" className="rf-src pt-focus pr-pt" onClick={() => setWords({ title: pt.title || "Things to work on", quote: read?.workFrom?.[i] || "", blocks: saidFor(c, read?.workFrom?.[i], workKeys(pt.title), read) })}>{pt.title ? <b className="afb-t">{pt.title}</b> : null}<span>{pt.text}</span></button></li>)}</ol>
+            </div> : <NoteBody note="Nothing drafted yet." />}
           </div>
         </div>
         {words ? <Said title={words.title + ", in their words"} blocks={words.blocks} quote={words.quote} onClose={() => setWords(null)} /> : null}

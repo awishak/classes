@@ -94,7 +94,11 @@ export const gradeFor = (handedFirst, due) => (handedFirst && handedFirst > Date
 export const okOf = (read, pre, k) => (typeof pre?.his?.[k]?.ok === "boolean" ? pre.his[k].ok : !!read?.checks?.[k]?.ok);
 
 /** The things to work on as he left them, or Claude's draft when he has not touched the box. */
-export const workOf = (read, pre) => (typeof pre?.work === "string" ? pre.work : (read?.work || []).map((w, i) => (i + 1) + ". " + w).join("\n\n"));
+// Andrew, 2026-12-03: "overall is not something to work on. that's a good line
+// to add to the top, but let's make 3 things to work on for all students." So
+// a read carries `top`, one line of what is working, and it leads the card
+// with no number; the three numbered things follow.
+export const workOf = (read, pre) => (typeof pre?.work === "string" ? pre.work : [read?.top || "", ...(read?.work || []).map((w, i) => (i + 1) + ". " + w)].filter(Boolean).join("\n\n"));
 
 /**
  * The card a team reads: his note, the things to work on, a mark and the

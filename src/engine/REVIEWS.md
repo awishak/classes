@@ -71,6 +71,11 @@ A press on a drawer line scrolls there smoothly.
   say in TA feedback or in the table should be sourced from their work."
 - **The health check chip opens a grade report:** the status, the reason
   for it, and every assignment with its grade.
+- **One line of what is working, then exactly three things to work on.**
+  "Overall" is not a thing to work on: it is `top` in the read and leads the
+  card with no number. One of the three encourages complexity, in his words:
+  "Stories are interesting when they are complex and have characters and
+  moving parts. Something to think about."
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like
   his own: "Projects that have numerous and varied sources seem more credible."
