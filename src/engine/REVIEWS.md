@@ -92,7 +92,9 @@ A press on a drawer line scrolls there smoothly.
   not praise a project for being personal.
 - **The reason for a Not quite is the first thing to work on,** said
   plainly in his shape: "This is good work, but we need to think about how
-  this is a social justice issue." The proposed grade gives the same reason.
+  this is a social justice issue. Which group is being marginalized or
+  being treated unjustly by society, and/or what efforts could be made to
+  remedy that issue?" The proposed grade gives the same reason.
 - **Checks sit in one compact table,** a row a check: the check and its
   mark, their words, why, his call. No ruled rows with white space.
 - **The proposed grade comes with one line of reason,** and he can change it.
