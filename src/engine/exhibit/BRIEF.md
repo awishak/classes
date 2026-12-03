@@ -495,6 +495,31 @@ Claude's memory, `final-pre-review`); the ones that set a rule are quoted in
   pre-production and submit again.", "Approved. The rest of the builder is
   open.", the four-page reminder, the group headings, and the wording of the
   three sources lines past his own phrases. His to change.
+- **Restyled the same day.** Andrew, on the first version: "why is this
+  visually different than what we did for the audio story pre-production? you
+  should be using the same template style each time," and "i have told you how
+  i feel about small gray text. i am banning it. never again." So `?review` is
+  now the audio review's page (audiostory/prepages.jsx): the summary as
+  `apr-sum` with bars, the `StudentPicker` menu with Previous and Next (one
+  team at a time, `st=` in the address, opening on the first team waiting on
+  him), and one `aic-card`: faces and state, the team's headline and summary,
+  grades so far, his notes, Claude's read as `apr-row`s, the presses, then the
+  team's work as written. Nothing new there is written in the secondary ink or
+  under 16px. The team's card uses the audio card's tile grids.
+- **Their summary at the top.** His ask: "i also want to see their summary of
+  their idea at the top, make it clear, and you highlight the interesting
+  parts of it ... but i want to see their words." The card opens with the
+  headline and the summary as written; `read.hl` is a list of phrases, word
+  for word from the summary, that Claude marks. Every new read needs `hl`.
+- **Picking this up on another machine.** `git pull`. The reads are in the
+  bucket (`exhibits/<class>/_read.json`), so the page works anywhere. The
+  working copies (`~/Projects/final-pre-grading/<class>/claude-read.json`) and
+  Claude's memory are on the first laptop only: on a new machine run the pull
+  script, and start `claude-read.json` from the bucket's `reads` before
+  pushing, or the push merges only what is on disk (it never drops a read
+  already in the bucket). He said he wants to "fix it up" that afternoon; what
+  he wants changed was not said yet. The older rows under Projects on the
+  same page still use the site's small gray `pt-meta` line; not changed.
 - **Not run against the live store** when written: the Approve press and its
   grade. Seen as pictures on the demo page (`v=review&cls=comm3&pre=1&sent=1`,
   `v=builder&pre=1&stage=outline`). A solo student whose builder is already

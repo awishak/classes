@@ -20,7 +20,7 @@ import Guide from "./guide.jsx";
 import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
 import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
-import { Shell } from "../audiostory/control.jsx";
+import { Shell, StudentPicker, pickedStudent, pickStudent } from "../audiostory/control.jsx";
 import { Sec, Row, Btn, Chip } from "../portal/bits.jsx";
 import { usePhotos } from "../photos.js";
 import { PreRead, PreSummary } from "./prefeedback.jsx";
@@ -159,6 +159,9 @@ const wayOf = (c) => (c.way === "film" ? "Film" : c.way === "html" ? "Own HTML" 
 /** Every project in the class: where each stands, the outline, the checklist, Release and reopen. */
 export function ExhibitReview({ config, roster = [] }) {
   const [got, setGot] = useState(null), [err, setErr] = useState(""), [showWho, setShowWho] = useState(false);
+  // One team at a time, picked from the menu and kept in the address, the audio review's way.
+  const [who, setWho] = useState(() => (typeof window !== "undefined" ? pickedStudent() : ""));
+  const pick = (id) => { setWho(id); pickStudent(id); };
   const load = () => loadGallery(config.id, true).then(setGot).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [photos] = usePhotos(config.storageKey);
@@ -177,6 +180,21 @@ export function ExhibitReview({ config, roster = [] }) {
   const reopen = (c) => { const until = new Date(Date.now() + 24 * 3600 * 1000).toISOString(); setState(config.id, { unlock: { id: c.id, until: got.unlocks?.[c.id] ? "" : until } }).then(load).catch(e => setErr(e.message)); };
   const mark = (c) => setState(config.id, { outline: { id: c.id, ok: !got.outlines?.[c.id] } }).then(load).catch(e => setErr(e.message));
   const past = Date.now() > Date.parse(FINAL_DUE);
+  const work = (c) => { const list = c.list || [], miss = list.filter(l => !l.ok); return <>
+          {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
+          {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
+          {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
+          {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
+          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
+          <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
+          {(c.wayLog || []).map((w, i) => <span className="pt-text" key={i}><b>Changed kind.</b> From {WAY_SAY[w.from] || w.from} to {WAY_SAY[w.to] || w.to}, {stamp(w.at)}{w.by ? ", by " + w.by : ""}.{w.why ? " Their reason: " + w.why : ""}</span>)}
+          {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
+          {/* Andrew, 2026-12-02, asked whether he wants to read the makers' notes: "yes". Open notes in full, finished ones as a count. */}
+          {(c.memos || []).filter(m => !m.done).map(m => <span className="pt-text" key={m.id}><b>Note{m.by ? " from " + m.by : ""}, {stamp(m.at)}.</b> {m.text}</span>)}
+          {(c.memos || []).some(m => m.done) && <span className="pt-text">{(c.memos || []).filter(m => m.done).length === 1 ? "1 note is marked done." : (c.memos || []).filter(m => m.done).length + " notes are marked done."}</span>}
+  </>; };
+  const menu = cards.map(c => ({ id: c.id, name: (c.names || []).join(" and ") || "No name", status: rank(c) === 1 ? "Approved" : rank(c) === 0 ? "Waiting on you" : "Not submitted", c }));
+  const chosen = menu.find(m => m.id === who) || menu.find(m => m.status === "Waiting on you") || null;
   const base = `/${config.id}/worksheets/final-project`;
   return <Shell config={config}>
     <div className="pt-stack">
@@ -190,8 +208,15 @@ export function ExhibitReview({ config, roster = [] }) {
     </div>
     <Sec name="Pre-production review" />
     <div className="pt-stack">
-      <p className="pt-sub">{waitingOn === 1 ? "1 team is" : waitingOn + " teams are"} submitted and waiting on you, {approvedN} approved, {cards.length - waitingOn - approvedN} not submitted. Submitted teams are first, in the order they submitted.</p>
-      <PreSummary cls={config.id} cards={cards} reads={reads} pre={pre} />
+      <p className="pt-sub" style={{ color: "var(--text-primary)" }}>{waitingOn === 1 ? "1 team is" : waitingOn + " teams are"} submitted and waiting on you, {approvedN} approved, {cards.length - waitingOn - approvedN} not submitted. Submitted teams are first, in the order they submitted.</p>
+    </div>
+    <PreSummary cls={config.id} cards={cards} reads={reads} pre={pre} />
+    <StudentPicker people={menu} value={chosen ? chosen.id : ""} onPick={pick} />
+    <div className="pt-stack aic-cards">
+      {chosen ? <PreRead key={chosen.id} config={config} c={chosen.c} read={reads[chosen.id]} pre={pre[chosen.id]} grades={got.grades || {}} photos={photos} approved={!!got.outlines?.[chosen.id]} onDone={load}>
+        {work(chosen.c)}
+        {(chosen.c.pages || []).filter(x => x.name || x.plan).map((x, i) => <span className="pt-text" key={i}><b>Page {i + 1}, {x.name || "no name"}.</b> {x.plan || ""}</span>)}
+      </PreRead> : null}
     </div>
     <Sec name="Projects" />
     <div className="pt-stack">
@@ -200,18 +225,7 @@ export function ExhibitReview({ config, roster = [] }) {
         return <Row key={c.id} tint={all ? "done" : c.outline ? "" : "due"}>
           <span className="pt-title">{c.headline || "No headline yet"}</span>
           <span className="pt-meta">{(c.names || []).join(" and ")} · {wayOf(c)} · {(c.words || 0).toLocaleString("en-US")} words · Last change {stamp(c.updated)}</span>
-          {(c.handed || reads[c.id] || pre[c.id]) ? <PreRead config={config} c={c} read={reads[c.id]} pre={pre[c.id]} grades={got.grades || {}} photos={photos} approved={!!got.outlines?.[c.id]} onDone={load} /> : null}
-          {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
-          {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
-          {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
-          {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
-          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
-          <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
-          {(c.wayLog || []).map((w, i) => <span className="pt-text" key={i}><b>Changed kind.</b> From {WAY_SAY[w.from] || w.from} to {WAY_SAY[w.to] || w.to}, {stamp(w.at)}{w.by ? ", by " + w.by : ""}.{w.why ? " Their reason: " + w.why : ""}</span>)}
-          {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
-          {/* Andrew, 2026-12-02, asked whether he wants to read the makers' notes: "yes". Open notes in full, finished ones as a count. */}
-          {(c.memos || []).filter(m => !m.done).map(m => <span className="pt-text" key={m.id}><b>Note{m.by ? " from " + m.by : ""}, {stamp(m.at)}.</b> {m.text}</span>)}
-          {(c.memos || []).some(m => m.done) && <span className="pt-text">{(c.memos || []).filter(m => m.done).length === 1 ? "1 note is marked done." : (c.memos || []).filter(m => m.done).length + " notes are marked done."}</span>}
+          {work(c)}
           <span className="pt-acts"><Btn href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Btn><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip><Chip on={!!got.outlines?.[c.id]} onClick={() => mark(c)}>{got.outlines?.[c.id] ? "Pre-production complete, builder open" : "Mark pre-production complete"}</Chip>{past && <Chip on={!!got.unlocks?.[c.id]} onClick={() => reopen(c)}>{got.unlocks?.[c.id] ? "Reopened, close again" : "Reopen for a day"}</Chip>}</span>
         </Row>; })}
     </div>
@@ -240,8 +254,8 @@ const RULES = [
     "Nothing locks on December 3. Pre-production is the skeleton the student keeps building on, in the same file.",
   ]],
   ["The pre-production review", [
-    "On the review page, teams that have submitted come first, in the order they submitted, then the approved teams, then everyone else by name. A table above the list counts each check across the teams read so far.",
-    "Above a submitted team's work is the review: the students' pictures, their grades so far, Claude's read of the team, anything flagged for the instructor alone, and what the team has changed since the read.",
+    "The review page follows the audio pre-production review. A table with bars counts each check across the teams read so far. Under the table a menu picks one team at a time, with Previous and Next; teams that have submitted come first, in the order they submitted, then the approved teams, then everyone else by name. The page opens on the first team waiting.",
+    "A team's card opens with the students' pictures, the team's headline and its summary as written, with the phrases Claude finds interesting marked. Then their grades so far, the instructor's notes, Claude's read of the team, anything flagged for the instructor alone, what the team has changed since the read, and at the bottom the team's pre-production as written.",
     "Each check has a mark, the team's own words, and the reason for the mark. Works and Doesn't work change the mark. One sentence typed under a check shows on the team's card.",
     "COMM 3 is checked on its pages, the tie to social justice, the four parts of a frame (define the problem, diagnose the cause, make a moral judgment, suggest a remedy), the interview, and the student's own part. COMM 118 is checked on its pages, the concepts from class, three concepts named, the definitions, what makes the project unique, and the interview.",
     "Nothing on pre-production asks for a moral judgment. A team that made one gets a checkmark. A team that did not gets a reminder in place of a mark.",

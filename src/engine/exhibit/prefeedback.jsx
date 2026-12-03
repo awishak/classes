@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { NoteBody, FEEDBACK_CSS } from "../audiostory/note.jsx";
-import { Rate, REVIEW_CSS } from "../audiostory/prepages.jsx";
+import { Rate, Bars, REVIEW_CSS } from "../audiostory/prepages.jsx";
 import { Avatar } from "../Face.jsx";
 import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
@@ -22,19 +22,14 @@ import { savePre } from "./client.js";
 
 const PF_CSS = `
 .pf{container-type:inline-size;margin:0 0 22px;text-align:left;color:var(--text-primary,#1c1917);font-family:var(--font-body,'Outfit',-apple-system,BlinkMacSystemFont,sans-serif)}
-.pf .afb-rows{display:flex;flex-direction:column;gap:16px;padding-top:0;padding-bottom:20px}
-.pf .afb-keep{margin:0}
 .pf-state{margin:0 -24px;padding:12px 24px;font-size:17px;font-weight:600}
 .pf-state.yes{background:var(--pt-done);color:var(--pt-done-ink)}
 .pf-state.wait{background:var(--pt-due);color:var(--pt-due-ink)}
-.pf .afb-from{margin-top:-16px}
-.pf-g{margin:8px 0 -6px}
-.pf-tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .pf-list{margin:0;padding-left:20px;font-size:16px;line-height:1.5}
 .pf-remind{background:var(--pt-dr);color:var(--pt-dr-ink)}
 .pf-remind .apr-pl{color:var(--pt-dr-ink)}
-.pf-needs{margin:0;font-size:16px;line-height:1.5;color:var(--text-secondary,#57534e);max-width:66ch}
-@container (max-width:700px){ .pf .afb-top{padding:4px 16px} .pf .afb-rows{padding:0 16px 16px} .pf .afb-from{grid-template-columns:1fr;margin-left:-16px;margin-right:-16px;padding:16px} .pf-state{margin:0 -16px;padding:12px 16px} .pf .afb-h2{font-size:20px} }
+.pf .afb-tiles:last-of-type{padding-bottom:18px}
+@container (max-width:700px){ .pf-state{margin:0 -16px;padding:12px 16px} .pf .afb-h2{font-size:20px} }
 `;
 
 function Tile({ t }) {
@@ -64,24 +59,22 @@ export function PreCard({ fb, headline = "", fixed = false }) {
         {fixed ? null : <button type="button" className="afb-fold" aria-expanded={open} onClick={fold}>{open ? "Hide" : "Show"}</button>}
       </div>
       {shown ? (
-        <div className="afb-rows">
+        <div className="afb-rows apr-read">
           <p className={"pf-state " + (fb.approved ? "yes" : "wait")}>{fb.approved ? "Approved. The rest of the builder is open." : "Not approved yet. Update your pre-production and submit again."}</p>
           {note ? <div className="afb-from"><h3 className="apr-pl">From Dr. Ishak</h3><NoteBody note={note} work="Things to work on" /></div> : null}
           <p className="afb-keep">{fb.keep}</p>
-          {PRE_GROUPS.map(([g, name]) => {
+          {PRE_GROUPS.map(([g]) => {
             const tiles = fb.tiles.filter(t => t.group === g);
-            if (!tiles.length && g !== "src") return null;
+            const n = tiles.length + (g === "src" ? 1 : 0);
+            if (!n) return null;
             return (
-              <div key={g} style={{ display: "contents" }}>
-                <h3 className="apr-pl pf-g">{name}</h3>
-                <div className="pf-tiles">
-                  {tiles.map(t => <Tile key={t.k} t={t.k === "pages" && fb.few ? { ...t, say: [fb.few, t.say].filter(Boolean).join(" ") } : t} />)}
-                  {g === "src" ? <div className="afb-tile pf-remind"><div className="afb-tile-top"><h3 className="apr-pl">Sources</h3></div><p className="afb-tile-say">{fb.sources}</p></div> : null}
-                </div>
+              <div key={g} className={"afb-tiles " + (n === 4 ? "afb-four" : "afb-three")} style={n === 4 ? { paddingBottom: 0 } : undefined}>
+                {tiles.map(t => <Tile key={t.k} t={t.k === "pages" && fb.few ? { ...t, say: [fb.few, t.say].filter(Boolean).join(" ") } : t} />)}
+                {g === "src" ? <div className="afb-tile pf-remind"><div className="afb-tile-top"><h3 className="apr-pl">Sources</h3></div><p className="afb-tile-say">{fb.sources}</p></div> : null}
               </div>
             );
           })}
-          {fb.needs ? <p className="pf-needs">{fb.needs}</p> : null}
+          {fb.needs ? <p className="afb-keep">{fb.needs}</p> : null}
         </div>
       ) : null}
     </section>
@@ -90,37 +83,34 @@ export function PreCard({ fb, headline = "", fixed = false }) {
 
 // ─── his side ───
 
+// His side is the audio pre-production review's page (audiostory/prepages.jsx):
+// the card's head, his notes, then Claude's read as ruled rows with the mark on
+// the left and the team's words on the right, then the team's work as written.
+// Andrew, 2026-12-03: "you should be using the same template style each time,"
+// and of small gray text, "i am banning it. never again." So every class here
+// is that page's, and no line is written in the secondary ink.
 const PR_CSS = `
-.pr{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:14px;background:var(--surface-page,#fafaf9);box-shadow:0 0 0 1px var(--line-strong,#e3ded8);margin:6px 0;min-width:0}
-.pr .apr-v{font-size:15px;font-weight:700;white-space:nowrap}
-.pr-top{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}
 .pr-faces{display:flex;gap:8px}
-.pr-h{margin:0;font-size:17px;font-weight:700;line-height:1.3}
-.pr-p{margin:0;font-size:16px;line-height:1.5;max-width:74ch;white-space:pre-wrap;overflow-wrap:anywhere}
-.pr-sub{margin:0;font-size:15px;line-height:1.45;color:var(--text-secondary,#57534e);overflow-wrap:anywhere}
-.pr-tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
-.pr-tile{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;min-width:0;background:var(--surface-card,#fff);box-shadow:0 0 0 1px var(--line-soft,#f0edea)}
-.pr-tile.yes{background:var(--pt-done);box-shadow:none}
-.pr-tile.could{background:var(--pt-due);box-shadow:none}
-.pr-tile-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between}
-.pr-q{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-.pr-why{margin:0;font-size:15px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
-.pr-calls{display:flex;flex-wrap:wrap;gap:6px}
-.pr-calls .pt-chip{min-height:34px;font-size:14px;padding:0 12px}
-.pr-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-@media (max-width:860px){ .pr-two{grid-template-columns:1fr} }
-.pr-lab{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
-.pr-lab textarea{min-height:150px;font-weight:400}
-.pr-lab input{font-weight:400;min-height:38px;font-size:15px}
-.pr-acts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.pr-acts select{min-height:40px;width:auto}
-.pr-said{font-size:15px;font-weight:600}
-.pr-sum{border-collapse:collapse;font-size:16px;background:var(--surface-card,#fff);border-radius:12px;box-shadow:0 0 0 1px var(--line-strong,#e3ded8);overflow:hidden}
-.pr-sum th,.pr-sum td{text-align:left;padding:8px 16px;border-bottom:1px solid var(--line-soft,#f0edea)}
-.pr-sum td.n,.pr-sum th.n{text-align:right;font-variant-numeric:tabular-nums}
-.pr-sum tr:last-child td{border-bottom:0}
+.pr .apr-bars thead th,.pr .apr-bars caption{font-size:16px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-primary)}
+.pr .apr-v{font-size:16px}
+.pr .apr-row .apr-main label{display:flex;flex-direction:column;gap:6px;font-size:16px;font-weight:600;color:var(--text-primary)}
+.pr-ink,.aic .pr-ink{color:var(--text-primary);font-size:17px;line-height:1.5}
+.aic .apr-note.pr-one{max-width:780px;min-height:44px;resize:none}
+.aic .apr-note.pr-pick{width:auto;min-height:44px;padding:0 14px}
+.pr .pr-acts{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:10px 14px;align-items:center}
+.pr-work{display:flex;flex-direction:column;gap:10px;font-size:17px;line-height:1.5}
+.pr-work .pt-text{font-size:17px;color:var(--text-primary)}
 `;
-const stamp = (t) => (t ? new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+// A team's words with the picked phrases marked. A phrase that is no longer in the words marks nothing.
+function marked(text, picks) {
+  const s = String(text || "").trim();
+  const spans = (picks || []).map(q => [s.indexOf(q), q.length]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+  const out = []; let at = 0;
+  for (const [i, n] of spans) { if (i < at) continue; if (i > at) out.push(s.slice(at, i)); out.push(<mark className="apr-hl apr-meets" key={i}>{s.slice(i, i + n)}</mark>); at = i + n; }
+  if (at < s.length) out.push(s.slice(at));
+  return out;
+}
+const stamp =(t) => (t ? new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const FIELD_SAY = { headline: "Headline", summary: "Summary", topic: "Topic", way: "Kind of project", part: PART_SAY, pages: "Pages" };
 
 // What the team has changed since the read was made, by field: [label, before, now].
@@ -135,7 +125,7 @@ function changedSince(c, read) {
 }
 
 /** Claude's read of one team, his notes and calls, and the two presses. Sits above the team's work on the review page. */
-export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {}, approved, onDone }) {
+export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {}, approved, onDone, children }) {
   const [pre, setPre] = useState(saved || {});
   const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const [grade, setGrade] = useState(saved?.grade || gradeFor(c.handedFirst || c.handed, OUTLINE_DUE));
@@ -156,47 +146,85 @@ export function PreRead({ config, c, read, pre: saved, grades = {}, photos = {},
   const changed = changedSince(c, read);
   const src = pre.src || read?.sources || "none";
   const fb = feedbackOf(c.cls, read, pre, { approved, pages: c.way === "exhibit" ? (c.pages || []).filter(p => p.name).length : null });
+  const first = names.map(n => n.split(" ")[0]).join(" and ");
+  const checks = read ? checksOf(c.cls).filter(k => read.checks?.[k.k]) : [];
+  const yes = checks.filter(k => okOf(read, pre, k.k)).length;
+  const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Submitted " + stamp(c.handed) + ", waiting on you" : "Started, not submitted";
   return (
-    <div className="pr">
-      <style>{PR_CSS}</style>
-      <div className="pr-top">
-        <span className="pr-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={56} />)}</span>
-        <span className="pr-h">{approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent ? "Feedback sent " + stamp(pre.sent) + ", not approved" : read ? "Read, nothing sent" : "Not read yet"}</span>
-      </div>
-      {names.map(n => <p className="pr-sub" key={n}><b>{n}, grades so far.</b> {(grades[n] || []).length ? grades[n].map(g => g.title + " " + g.letter).join("; ") : "None released."}</p>)}
-      {read?.mine?.good ? <div><h4 className="pr-h">My read</h4><p className="pr-p">{read.mine.good}</p></div> : null}
-      {(read?.mine?.flags || []).length ? <p className="pr-p"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
-      {changed.length ? <div><h4 className="pr-h">Changed since my read</h4>{changed.map(([say, was, now]) => <p className="pr-sub" key={say}><b>{say}</b> Was: {was || "(blank)"} Now: {now || "(blank)"}</p>)}</div> : null}
-      {read ? <>
-        <div className="pr-tiles">
-          {checksOf(c.cls).filter(k => read.checks?.[k.k]).map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
-            return <div className={"pr-tile " + (ok ? "yes" : "could")} key={k.k}>
-              <div className="pr-tile-top"><h4 className="pr-h">{k.name}</h4><Rate ok={ok} /></div>
-              {r.list ? <p className="pr-q">{r.list.join(" · ")}</p> : null}
-              {r.quote ? <p className="pr-q">{"“" + r.quote + "”"}</p> : null}
-              {r.why ? <p className="pr-why">{r.why}</p> : null}
-              {k.k === "moral" && !ok ? <p className="pr-q">They get the reminder: {MORAL_REMINDER}</p> : null}
-              <div className="pr-calls"><Chip on={his.ok === true} onClick={() => call(k.k, true)}>Works</Chip><Chip on={his.ok === false} onClick={() => call(k.k, false)}>Doesn't work</Chip></div>
-              <label className="pr-lab"><span className="pr-sub">One sentence from you, shown on their card</span><input className="pt-field" type="text" value={his.say || ""} onChange={e => sayOf(k.k, e.target.value)} /></label>
-            </div>; })}
+    <article className={"pt-row aic-card pr" + (approved ? "" : " due")}>
+      <style>{REVIEW_CSS + PR_CSS}</style>
+      <div className="aic-head">
+        <div className="aic-who">
+          <span className="pr-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={56} />)}</span>
+          <div className="pt-main">
+            <p className="pt-title">{names.join(" and ")}</p>
+            <p className="pr-ink"><b>{state}</b></p>
+          </div>
         </div>
-        <div><h4 className="pr-h">Sources</h4><p className="pr-sub">{read.sourcesWhy || ""}</p>
-          <div className="pr-calls" style={{ marginTop: 6 }}>{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div>
-          <p className="pr-sub" style={{ marginTop: 6 }}>They read: {SOURCE_LINES[src]}</p></div>
-      </> : null}
-      <div className="pr-two">
-        <label className="pr-lab">Your note to this team<textarea className="pt-field" value={pre.note || ""} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, note: v })); later({ note: v }); }} /></label>
-        <label className="pr-lab">Things to work on{typeof pre.work === "string" ? "" : " (my draft)"}<textarea className="pt-field" value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} /></label>
       </div>
-      <div className="pr-acts">
+      {/* Andrew, 2026-12-03: "i also want to see their summary of their idea at
+          the top, make it clear, and you highlight the interesting parts of it,"
+          then "but i want to see their words." Their headline and summary as
+          written; the marked phrases are read.hl, Claude's picks, each one
+          word for word from the summary. */}
+      <div className="apr-own">
+        <h2 className="apr-rt">{c.headline || "No headline yet"}</h2>
+        {c.summary ? <blockquote className="apr-quote">{"“"}{marked(c.summary, read?.hl)}{"”"}</blockquote> : <p className="apr-say"><b>No summary yet.</b></p>}
+      </div>
+      <div className="apr-own">
+        <h3 className="apr-pl">Grades so far</h3>
+        {names.map(n => <p className="apr-say" key={n}><b>{n}.</b> {(grades[n] || []).length ? grades[n].map(g => g.title + " " + g.letter).join("; ") : "None released."}</p>)}
+      </div>
+      <div className="apr-notes">
+        <label className="apr-pl" htmlFor={"pr-note-" + c.id}>{"Your notes for " + first}</label>
+        <textarea id={"pr-note-" + c.id} className="apr-note pt-focus" rows={4} value={pre.note || ""} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, note: v })); later({ note: v }); }} />
+        <label className="apr-pl" htmlFor={"pr-work-" + c.id}>{"Things to work on" + (typeof pre.work === "string" ? "" : ", my draft")}</label>
+        <textarea id={"pr-work-" + c.id} className="apr-note pt-focus" rows={7} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} />
+      </div>
+      {read ? (
+        <div className="apr-read">
+          <div className="apr-rh"><h2 className="apr-rt">Claude's read</h2><span className="apr-n">{yes} of {checks.length} yes</span></div>
+          {read.mine?.good ? <p className="apr-lede">{read.mine.good}</p> : null}
+          {(read.mine?.flags || []).length ? <p className="apr-lede"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
+          {changed.length ? <p className="apr-lede"><b>Changed since this read.</b> {changed.map(([say, was, now]) => say + ": was “" + (was || "blank") + "”, now “" + (now || "blank") + "”").join(". ")}</p> : null}
+          {checks.map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
+            return (
+              <section className={"apr-row " + (ok ? "apr-meets" : "apr-partly")} key={k.k}>
+                <div className="apr-side">
+                  <h3 className="apr-pl">{k.name}</h3>
+                  <Rate ok={ok} />
+                </div>
+                <div className="apr-main">
+                  {r.list ? <p className="apr-say">{r.list.join(" · ")}</p> : null}
+                  {r.quote ? <blockquote className="apr-quote">{"“"}<mark className="apr-hl">{r.quote}</mark>{"”"}</blockquote> : null}
+                  {r.why ? <p className="apr-say">{r.why}</p> : null}
+                  {k.k === "moral" && !ok ? <p className="apr-say">They get the reminder: {MORAL_REMINDER}</p> : null}
+                  <div className="pt-chips"><Chip on={his.ok === true} onClick={() => call(k.k, true)}>Works</Chip><Chip on={his.ok === false} onClick={() => call(k.k, false)}>Doesn't work</Chip></div>
+                  <label>One sentence from you, shown on their card<input className="apr-note pr-one pt-focus" type="text" value={his.say || ""} onChange={e => sayOf(k.k, e.target.value)} /></label>
+                </div>
+              </section>
+            ); })}
+          <section className="apr-row apr-fact">
+            <div className="apr-side"><h3 className="apr-pl">Sources</h3></div>
+            <div className="apr-main">
+              {read.sourcesWhy ? <p className="apr-say">{read.sourcesWhy}</p> : null}
+              <div className="pt-chips">{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div>
+              <p className="apr-say">They read: {SOURCE_LINES[src]}</p>
+            </div>
+          </section>
+        </div>
+      ) : <p className="apr-lede"><b>Not read yet.</b></p>}
+      <div className="apr-notes pr-acts">
         <Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip>
         <Btn kind="plain" disabled={busy} onClick={() => send({ ...flush(), send: true }, "Feedback sent. They stay on pre-production.")}>{pre.sent ? "Send again" : "Send feedback, not approved"}</Btn>
-        <label className="pr-sub">Grade <select className="pt-field" value={grade} onChange={e => setGrade(e.target.value)}>{PRE_GRADES.map(([b, say]) => <option key={b} value={b}>{say}</option>)}</select></label>
+        <label className="pr-ink">Grade <select className="apr-note pr-pick" value={grade} onChange={e => setGrade(e.target.value)}>{PRE_GRADES.map(([b, say]) => <option key={b} value={b}>{say}</option>)}</select></label>
         <Btn disabled={busy} onClick={() => send({ ...flush(), approve: true, grade }, "Approved. Their builder is open and the grade is released.")}>{approved ? "Approve again" : "Approve"}</Btn>
-        <span className="pr-said" role="status">{said}</span>
+        <span className="pr-ink" role="status"><b>{said}</b></span>
       </div>
       {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
-    </div>
+      <p className="apr-work">{first + "'s pre-production, as written"}</p>
+      <div className="pr-work">{children}</div>
+    </article>
   );
 }
 
@@ -206,14 +234,24 @@ export function PreSummary({ cls, cards, reads, pre }) {
   if (!read.length) return null;
   const rows = checksOf(cls).map(k => { const has = read.filter(c => reads[c.id].checks?.[k.k]); const yes = has.filter(c => okOf(reads[c.id], pre[c.id], k.k)).length; return [k.name, yes, has.length - yes]; }).filter(r => r[1] + r[2] > 0);
   const srcs = Object.keys(SOURCE_LINES).map(k => [SOURCE_SAY[k], read.filter(c => (pre[c.id]?.src || reads[c.id].sources || "none") === k).length]);
+  const n = read.length;
   return (
-    <>
-      <style>{PR_CSS}</style>
-      <table className="pr-sum">
-        <thead><tr><th>Check</th><th className="n">Yes</th><th className="n">Could be better</th></tr></thead>
-        <tbody>{rows.map(([name, yes, no]) => <tr key={name}><td>{name}</td><td className="n">{yes}</td><td className="n">{no}</td></tr>)}</tbody>
+    <section className="apr-sum pr" aria-label="Claude's read of the class">
+      <style>{REVIEW_CSS + PR_CSS}</style>
+      <h2 className="apr-rt">Claude's read, {n} {n === 1 ? "team" : "teams"}</h2>
+      <table className="apr-bars apr-vt">
+        <thead><tr><th /><th scope="col">Yes</th><th scope="col">Could be better</th><th /></tr></thead>
+        <tbody>
+          {rows.map(([name, yes, no]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td className="apr-bar-n">{yes}</td><td className="apr-bar-n">{no}</td>
+              <td className="apr-bar-cell"><span className="apr-stack">{yes ? <span className="apr-bar apr-meets" style={{ flexGrow: yes }} /> : null}{no ? <span className="apr-bar apr-partly" style={{ flexGrow: no }} /> : null}</span></td>
+            </tr>
+          ))}
+        </tbody>
       </table>
-      <p className="pt-sub">Sources: {srcs.map(([say, n]) => say.toLowerCase() + " " + n).join(", ")}.</p>
-    </>
+      <Bars label="Sources" rows={srcs.map(([say, k]) => [say, k, ""])} of={n} />
+    </section>
   );
 }
