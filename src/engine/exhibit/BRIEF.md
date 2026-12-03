@@ -439,3 +439,21 @@ can do. i want to pull that up in class and show them".
   guide's samples run on the sample exhibit's id, so a poll there saves no vote.
 - The lines under "What you can do", the first screen and the samples are
   Claude's words. A new block needs a line in DO and a sample in SHOW.
+
+## 2 December 2026, night: changing between exhibit, film and own HTML
+
+Andrew: "what if students are doing film? can they change? that's a question
+to think about". Offered: free until pre-production is marked complete, then
+set, with a button for him to reopen one project ("okay"), and the review page
+saying when a project changed kind ("yeah"). Blocks under a film: "hmm, not
+sure", so not built.
+
+- **Set.** api/exhibit.js `waySet(state, id)` is true once `outlines[id]` is
+  marked and `ways[id]` is not. The mine answer carries `waySet`; the builder
+  disables the two tiles not chosen and says to ask him. A save that changes
+  `way` while set keeps the saved kind.
+- **Reopen.** `op: "state"` takes `way: { id, open }`. The review row has
+  "Reopen the kind of project" once pre-production is marked complete.
+- **The record.** An allowed change adds `{ from, to, at, by }` to
+  `doc.wayLog` on the server (the last twenty), shown on the review row and
+  cut from publicDoc. Pages and blocks stay in the file through a change.

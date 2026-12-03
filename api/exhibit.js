@@ -36,7 +36,7 @@
 // POST ?class=  { op: "note", id, preview, block, text, name }  a reader with the link
 // POST ?class=  { op: "noteGone", id, note }       a maker or the instructor
 // POST ?class=  { op: "vote", id, preview, block, option }   a reader, on a poll block: { ok, votes }
-// POST ?class=  { op: "state", released, unlock: { id, until }, outline: { id, ok } }   the instructor
+// POST ?class=  { op: "state", released, unlock: { id, until }, outline: { id, ok }, way: { id, open } }   the instructor
 
 import { createHash, randomBytes } from "node:crypto";
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
@@ -125,13 +125,17 @@ async function topicsFor(cls, file, makers, nameOf) {
 }
 const idFor = (cls, makers) => createHash("sha256").update(cls + "\n" + makers.join("\n")).digest("hex").slice(0, 10);
 const stateOf = async (cls) => { const s = await readJson(stateFor(cls)); return s && !s.__error ? s : {}; };
+// Andrew, 2026-12-02, on whether a student can change between exhibit, film and
+// their own HTML: free until he marks pre-production complete, then set, with a
+// way for him to reopen the choice for one project ("okay").
+const waySet = (state, id) => state?.outlines?.[id] === true && state?.ways?.[id] !== true;
 const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, until: state?.unlocks?.[id] || "" });
 
 // What a card on the gallery or on his page carries.
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, preview: doc.preview, memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
+  ...(full ? { makers: doc.makers, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {
@@ -161,7 +165,7 @@ export default async function handler(req, res) {
       if (!released && !instructor) return res.status(200).json({ ok: true, released: false, cards: [] });
       const docs = await listDocs(cls);
       const shown = instructor && q.all ? docs : docs.filter(d => d.headline && !d.staff);
-      return res.status(200).json({ ok: true, released, unlocks: instructor ? state.unlocks || {} : undefined, outlines: instructor ? state.outlines || {} : undefined, due: FINAL_DUE, cards: shown.map(d => cardOf(d, cls, instructor && !!q.all)) });
+      return res.status(200).json({ ok: true, released, unlocks: instructor ? state.unlocks || {} : undefined, outlines: instructor ? state.outlines || {} : undefined, ways: instructor ? state.ways || {} : undefined, due: FINAL_DUE, cards: shown.map(d => cardOf(d, cls, instructor && !!q.all)) });
     }
     if (q.mine) {
       if (!email) return res.status(401).json({ ok: false, error: "Sign in to open your project." });
@@ -189,7 +193,7 @@ export default async function handler(req, res) {
         if (!lockOf(state, id)) await writeJson(fileFor(cls, id), doc);
       }
       const topics = staff ? [] : await topicsFor(cls, team.file, makers, nameOf);
-      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full: (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true });
+      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full: (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true, waySet: waySet(state, id) });
     }
     const id = idOfSlug(q.id);
     if (!id) return res.status(400).json({ ok: false, error: "Which project?" });
@@ -214,6 +218,7 @@ export default async function handler(req, res) {
     const next = { ...state };
     if (typeof body.released === "boolean") next.released = body.released;
     if (body.outline?.id) { const oid = idOfSlug(body.outline.id); next.outlines = { ...(next.outlines || {}) }; if (body.outline.ok) next.outlines[oid] = true; else delete next.outlines[oid]; }
+    if (body.way?.id) { const wid = idOfSlug(body.way.id); next.ways = { ...(next.ways || {}) }; if (body.way.open) next.ways[wid] = true; else delete next.ways[wid]; }
     if (body.unlock?.id) { next.unlocks = { ...(next.unlocks || {}) }; if (body.unlock.until) next.unlocks[idOfSlug(body.unlock.id)] = String(body.unlock.until); else delete next.unlocks[idOfSlug(body.unlock.id)]; }
     if (!(await writeJson(stateFor(cls), next))) return res.status(502).json({ ok: false, error: "The store did not take the change." });
     return res.status(200).json({ ok: true, state: next });
@@ -303,6 +308,12 @@ export default async function handler(req, res) {
     if (server?.__error) return res.status(502).json({ ok: false, error: `The store said ${server.__error}.` });
     if (!server) return res.status(404).json({ ok: false, error: "Open the project first." });
     const merged = mergeDocs(server, incoming);
+    // The kind of project stays as saved once pre-production is marked complete. A change that is allowed is written down for his review page.
+    merged.wayLog = server.wayLog || [];
+    if (merged.way !== server.way) {
+      if (waySet(state, id)) merged.way = server.way;
+      else merged.wayLog = [...merged.wayLog, { from: server.way, to: merged.way, at: Date.now(), by: (server.names || [])[(server.makers || []).indexOf(as)] || as }].slice(-20);
+    }
     // Submit pre-production: the press comes in as a new `handed`; the time is set here. An unfinished one can be submitted too (the builder asks first).
     if ((incoming.at?.handed || 0) > (server.at?.handed || 0) && incoming.handed) merged.handed = Date.now();
     else merged.handed = server.handed;
