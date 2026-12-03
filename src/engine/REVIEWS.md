@@ -88,6 +88,11 @@ A press on a drawer line scrolls there smoothly.
   is "who we might want to root for or against, at least in a subtle way."
 - **"Your part in this" quotes how they said they would make it their own,**
   not a fact about them.
+  Their part means they have insight, not that the story is about them. Do
+  not praise a project for being personal.
+- **The reason for a Not quite is the first thing to work on,** said
+  plainly in his shape: "This is good work, but we need to think about how
+  this is a social justice issue." The proposed grade gives the same reason.
 - **Checks sit in one compact table,** a row a check: the check and its
   mark, their words, why, his call. No ruled rows with white space.
 - **The proposed grade comes with one line of reason,** and he can change it.
