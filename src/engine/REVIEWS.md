@@ -72,7 +72,7 @@ A press on a drawer line scrolls there smoothly.
   for it, and every assignment with its grade.
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like
-  his own: "Projects that have more sources seem more credible."
+  his own: "Projects that have numerous and varied sources seem more credible."
   "Additional interviews will add dynamism." Say what is working, then the
   general principle, then a light pointer to this project.
 - **Root for or against.** The moral judgment is never "good" and "bad". It
