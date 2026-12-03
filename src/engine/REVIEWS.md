@@ -108,6 +108,12 @@ A press on a drawer line scrolls there smoothly.
   work on.
 - Student names and TA feedback stay out of this repo: the private
   instructor bucket, `private/`, or a folder outside the repo.
+- **Not quite keeps them where they are.** With Not quite chosen the main
+  press is "Send Not quite": the grade and the feedback go out and the team
+  stays on the step. Approve always opens the next step.
+- **Run the checks before he sees it:** every submitted file opened, every
+  line read against these rules, his saved edits looked at, each box typed
+  in and each press pressed.
 - Nothing reaches a student until he presses the button.
 
 ## Still on the old layout

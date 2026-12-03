@@ -323,6 +323,15 @@ export default async function handler(req, res) {
     let said = "", nextState = state;
     if (body.send || body.approve) cur.sent = Date.now();
     if (body.unsend) delete cur.sent;
+    // A Not quite goes out with the feedback and the team stays on
+    // pre-production. Approve always opens the builder, so before this a Not
+    // quite either opened the builder or showed no grade at all.
+    if (body.send && !body.approve && body.grade === "notquite") {
+      const roster = await rosterOf(cls);
+      const names = (doc.makers || []).map(m => (roster.find(s => s.email === lower(m)) || {}).name).filter(Boolean);
+      said = names.length ? await gradeTeam(cls, names, "notquite") : "";
+      cur.grade = "notquite";
+    }
     if (body.approve) {
       const bucket = PRE_GRADES.some(([b]) => b === body.grade) ? body.grade : gradeFor(doc.handedFirst || doc.handed, OUTLINE_DUE);
       nextState = { ...state, outlines: { ...(state.outlines || {}), [id]: true } };

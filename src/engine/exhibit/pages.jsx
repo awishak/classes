@@ -220,7 +220,7 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   // What the frame's menu draws beside each team: nothing in, waiting on him,
   // sent back, graded, or graded Not quite; and how late the first submit was.
   const due = Date.parse(OUTLINE_DUE);
-  const stateOf = (c) => (got.outlines?.[c.id] ? (pre[c.id]?.grade === "notquite" ? "bad" : "done") : !c.handed ? "none" : pre[c.id]?.sent && new Date(pre[c.id].sent).getTime() >= c.handed ? "back" : "waiting");
+  const stateOf = (c) => (got.outlines?.[c.id] ? (pre[c.id]?.grade === "notquite" ? "bad" : "done") : !c.handed ? "none" : pre[c.id]?.sent && new Date(pre[c.id].sent).getTime() >= c.handed ? (pre[c.id]?.grade === "notquite" ? "bad" : "back") : "waiting");
   const people = cards.map(c => { const first = c.handedFirst || c.handed || 0, ms = first ? Math.max(0, first - due) : 0;
     return { id: c.id, name: teamName(c.names), first: (c.names || [])[0] || "", title: (c.names || []).join(" and "), state: stateOf(c), late: lateLevel(ms), lateText: lateText(ms), submitted: c.handed || 0, c }; });
   const chosen = people.find(m => m.id === who) || null;

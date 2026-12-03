@@ -237,7 +237,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
   const first = names.map(n => n.split(" ")[0]).join(" and ");
   const checks = read ? checksOf(c.cls).filter(k => read.checks?.[k.k]) : [];
   const yes = checks.filter(k => okOf(read, pre, k.k)).length;
-  const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent && pre.sent >= (c.handed || 0) ? "Feedback sent " + stamp(pre.sent) + ", not approved" : c.handed ? "Waiting on you" : "Started, not submitted";
+  const state = approved ? "Approved, builder open" + (pre.grade ? ", graded " + ((PRE_GRADES.find(([b]) => b === pre.grade) || [])[1] || pre.grade) : "") : pre.sent && pre.sent >= (c.handed || 0) ? (pre.grade === "notquite" ? "Not quite sent " : "Feedback sent ") + stamp(pre.sent) + ", not approved" : c.handed ? "Waiting on you" : "Started, not submitted";
   const tone = approved ? (pre.grade === "notquite" ? "low" : "ok") : c.handed ? "mid" : "";
   // The words under a line of feedback, up over the page: { title, blocks, quote }.
   const [words, setWords] = useState(null);
@@ -269,9 +269,12 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
           <Fact label={approved && pre.grade ? "Grade" : "Proposed"}>
             <select aria-label="Grade" className="rf-sel pt-focus" value={grade} onChange={e => setGrade(e.target.value)}>{PRE_GRADES.map(([b, say]) => <option key={b} value={b}>{say}</option>)}</select>
           </Fact>
-          {prop.why ? <p className="rf-why">{prop.why}</p> : null}
+          {/* The reason is for the proposed grade; a grade he picks himself shows none. */}
+          {prop.why && grade === prop.grade ? <p className="rf-why">{prop.why}</p> : null}
           <div className="rf-acts">
-            <Btn disabled={busy} onClick={() => send({ ...flush(), approve: true, grade }, "Approved. Their builder is open and the grade is released.")}>{approved ? "Approve again" : "Approve"}</Btn>
+            {grade === "notquite" && !approved
+              ? <Btn disabled={busy} onClick={() => send({ ...flush(), send: true, grade: "notquite" }, "Not quite sent with the feedback. They stay on pre-production.")}>Send Not quite</Btn>
+              : <Btn disabled={busy} onClick={() => send({ ...flush(), approve: true, grade }, "Approved. Their builder is open and the grade is released.")}>{approved ? "Approve again" : "Approve"}</Btn>}
             <Btn kind="plain" disabled={busy} onClick={() => send({ ...flush(), send: true }, "Feedback sent. They stay on pre-production.")}>{pre.sent ? "Send again" : "Send feedback, not approved"}</Btn>
           </div>
           <span className="rf-said" role="status">{said}</span>
