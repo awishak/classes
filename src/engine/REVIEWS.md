@@ -75,7 +75,11 @@ A press on a drawer line scrolls there smoothly.
   the team did not meet, worded as his own worksheet question or stock line
   (the problem, who to root for or against, the interview, their part, what
   should happen next, social justice). Fill to three with sources and
-  complexity only when fewer than three checks are open. Never the same
+  complexity only when fewer than three checks are open. Who to root for or
+  against is never first: other gaps go ahead of it. A student who is
+  consistently late (two or more late marks) gets his line as one of the
+  three: "I'll encourage you to plan ahead and make sure you leave yourself
+  plenty of time to do good work and get this in by the deadline." Never the same
   three for everyone: "why are you listing the same stuff for everyone?
   base it on what they do."
 - **One line of what is working, then exactly three things to work on.**
