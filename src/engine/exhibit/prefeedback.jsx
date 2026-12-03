@@ -217,7 +217,11 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
   useEffect(() => () => clearTimeout(timer.current), []);
   const send = async (change, after) => {
     setBusy(true); setSaid("Saving");
-    try { const out = await savePre(config.id, { id: c.id, ...change }); setPre(out.pre); setSaid(out.said || after || "Saved"); if (change.approve || change.send || change.unsend) onDone && onDone(out); }
+    try { const out = await savePre(config.id, { id: c.id, ...change });
+      // What he is typing stays his. A save that lands mid-sentence used to put the
+      // server's older text back in the box, which threw the cursor to the end
+      // (Andrew, 2026-12-03: "the cursor keeps moving").
+      setPre(p => ({ ...out.pre, ...(typeof p?.work === "string" ? { work: p.work } : {}), ...(typeof p?.note === "string" ? { note: p.note } : {}), ...(p?.his ? { his: p.his } : {}) })); setSaid(out.said || after || "Saved"); if (change.approve || change.send || change.unsend) onDone && onDone(out); }
     catch (e) { setSaid(e.message); }
     setBusy(false);
   };
