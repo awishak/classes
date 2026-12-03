@@ -19,7 +19,7 @@ import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
 import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
 import { savePre } from "./client.js";
-import { Part, Fact, Pill, Clock, lateLevel, shortName, PERF_TONE } from "../ReviewFrame.jsx";
+import { Part, Fact, Pill, Clock, Standing, lateLevel, shortName } from "../ReviewFrame.jsx";
 import { lateText } from "../lateness.js";
 
 const PF_CSS = `
@@ -212,7 +212,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
             </Fact>
             <Fact label="Status"><Pill tone={tone}>{state}</Pill></Fact>
             <Fact label="Past performance">
-              <span className="pr-perf">{names.map(n => { const st = standing(n); return <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who">{shortName(n)}</span> : null}{st ? <Pill tone={PERF_TONE[st.id]}>{st.label}</Pill> : <Pill>Nothing graded yet</Pill>}</span>; })}</span>
+              <span className="pr-perf">{names.map(n => <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who">{shortName(n)}</span> : null}<Standing config={config} name={n} report={standing(n)} /></span>)}</span>
             </Fact>
           </div>
         </div>

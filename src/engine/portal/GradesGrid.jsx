@@ -120,6 +120,31 @@ export function studentStatus(config, data, assignments, name) {
   return statusById("great");
 }
 
+/**
+ * The same rule with its reason: which grades or misses put the student at
+ * that status, and every assignment's cell for a report. Andrew, 2026-12-03,
+ * of a team marked Fine on the review frame: "why are jude and vivianna fine
+ * only. that chip should be clickable with a popup with their grade report."
+ * The order of the tests is studentStatus's, so the two never disagree.
+ */
+export function standingReport(config, data, assignments, name) {
+  const status = studentStatus(config, data, assignments, name);
+  const rows = assignments.map(asg => ({ id: asg.id, title: asg.title || asg.id, out: !!boardOf(data, asg.id).released, cell: cellOf(config, data, asg, name) }));
+  const counted = rows.filter(r => (r.out && r.cell.letter) || (!r.out && r.cell.kind === "pending"));
+  const missed = rows.filter(r => r.out && (r.cell.kind === "missed" || r.cell.letter === "Not submitted"));
+  const with_ = (...ls) => counted.filter(r => ls.includes(r.cell.letter));
+  const say = (list) => list.map(r => r.title + (r.cell.letter && r.cell.letter !== "Not submitted" ? " (" + r.cell.letter + ")" : "")).join(", ");
+  const pct = computeGrade(config, withHeld(data), name).pct;
+  let why = "";
+  if (!status) why = "Nothing is graded yet.";
+  else if (status.id === "drop") why = with_("F").length ? "An F: " + say(with_("F")) + "." : missed.length >= 3 ? "Three or more missing: " + say(missed) + "." : pct != null && pct < 60 ? "Under 60 so far." : "Nothing graded and nothing turned in.";
+  else if (status.id === "worried") why = with_("D", "Incomplete").length ? "A D or an Incomplete: " + say(with_("D", "Incomplete")) + "." : "Two missing: " + say(missed) + ".";
+  else if (status.id === "fine") why = with_("C", "Not quite").length ? "A C or a Not quite: " + say(with_("C", "Not quite")) + "." : "One missing: " + say(missed) + ".";
+  else if (status.id === "good") why = "A B, Completed with Revisions or Late but complete: " + say(with_("B", "Completed with Revisions", "Late but complete")) + ".";
+  else why = "Every grade is an A or Complete, and nothing is missing.";
+  return { status, why, rows, pct };
+}
+
 const SORTS = [["name", "Name"], ["status", "Status"], ["sofar", "So far"], ["missing", "Missing"]];
 
 // `embedded`: inside the Grades portal (GradesPortal.jsx), which draws the

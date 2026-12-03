@@ -27,7 +27,8 @@ import { useClassData } from "./store.js";
 import { useWithWorksheetSubmits } from "./worksheetSubmits.js";
 import { assignmentsOf } from "./profileTask.js";
 import { inDueOrder } from "./AssignmentCards.jsx";
-import { studentStatus } from "./portal/GradesGrid.jsx";
+import { standingReport } from "./portal/GradesGrid.jsx";
+import { studentHref } from "./StudentPage.jsx";
 
 /** The menu's own entry for the whole class, in the address as st=class. */
 export const SUMMARY = "class";
@@ -77,14 +78,57 @@ export function Clock({ level, text = "" }) {
   return <span className={"rf-clock " + (level === 2 ? "rf-l2" : "rf-l1")} role="img" aria-label={say} title={say}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></svg></span>;
 }
 
-/** Every student's standing in the class so far, in his five words (All great to Should drop). Null until the class loads. */
+/** Every student's standing in the class so far: { status, why, rows } with the status in his five words (All great to Should drop). Null until the class loads. */
 export function usePerformance(config) {
   const [stored] = useClassData(config.storageKey);
   const data = useWithWorksheetSubmits(stored, config);
   const assignments = useMemo(() => (data ? inDueOrder(assignmentsOf(config, data)) : []), [config, data]);
-  return (name) => { try { return data && assignments.length ? studentStatus(config, data, assignments, name) : null; } catch { return null; } };
+  return (name) => { try { return data && assignments.length ? standingReport(config, data, assignments, name) : null; } catch { return null; } };
 }
 export const PERF_TONE = { great: "ok", good: "ok", fine: "mid", worried: "low", drop: "low" };
+const CELL_TONE = { great: "ok", good: "ok", ok: "mid", bad: "low" };
+
+/**
+ * The past performance chip. Andrew, 2026-12-03: "that chip should be
+ * clickable with a popup with their grade report." A press opens the status,
+ * the reason for it, and every assignment with its grade.
+ */
+export function Standing({ config, name, report }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [open]);
+  if (!report || !report.status) return <Pill>Nothing graded yet</Pill>;
+  const tone = PERF_TONE[report.status.id];
+  return (
+    <>
+      <button type="button" className={"rf-pill rf-press pt-focus rf-p-" + (tone === "ok" ? "ok" : tone === "mid" ? "mid" : "low")} aria-haspopup="dialog" onClick={() => setOpen(true)}>{report.status.label}</button>
+      {open ? (
+        <div className="rf-scrim" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="rf-pop" role="dialog" aria-modal="true" aria-label={name + ", grade report"}>
+            <div className="rf-pop-top">
+              <h3 className="rf-h2">{name}</h3>
+              <a className="rf-step rf-a" href={studentHref(config, name)} target="_blank" rel="noopener">Their page</a>
+              <button type="button" className="rf-step pt-focus" onClick={() => setOpen(false)}>Close</button>
+            </div>
+            <Fact label="Past performance"><Pill tone={tone}>{report.status.label}</Pill></Fact>
+            <Fact label="Why"><span className="rf-why">{report.why}</span></Fact>
+            <table className="rf-report">
+              <thead><tr><th scope="col">Assignment</th><th scope="col">Grade</th></tr></thead>
+              <tbody>
+                {report.rows.map(r => { const c = r.cell, t = CELL_TONE[c.tone] || (c.kind === "missed" ? "low" : "");
+                  return <tr key={r.id}><th scope="row">{r.title}</th><td><Pill tone={t}>{c.title || "Not graded yet"}</Pill></td></tr>; })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 const KEEP = "review-frame";
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch { return {}; } };
@@ -304,6 +348,19 @@ button.rf-opt:hover{background:var(--surface-sunk)}
 .rf-p-ok{background:var(--pt-done);color:var(--pt-done-ink);box-shadow:0 0 0 1.5px currentColor}
 .rf-p-mid{background:var(--pt-due);color:var(--pt-due-ink);box-shadow:0 0 0 1.5px currentColor}
 .rf-p-low{background:var(--pt-late);color:var(--pt-late-ink);box-shadow:0 0 0 1.5px currentColor}
+button.rf-press{font-family:inherit;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.rf-scrim{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(28,25,23,.45)}
+.rf-pop{width:100%;max-width:640px;max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:22px 24px 24px;border-radius:20px;background:var(--surface-card);color:var(--text-primary);box-shadow:0 24px 64px rgba(28,25,23,.3);font-size:17px}
+.rf-pop-top{display:flex;align-items:center;gap:10px}
+.rf-pop-top .rf-h2{margin-right:auto}
+.rf-a{display:inline-flex;align-items:center;text-decoration:none}
+.rf-pop .rf-fact{grid-template-columns:170px minmax(0,1fr)}
+.rf-report{width:100%;border-collapse:collapse;font-size:16px}
+.rf-report th{text-align:left;font-weight:600;padding:7px 12px 7px 0}
+.rf-report thead th{font-weight:700;border-bottom:1px solid var(--line-strong)}
+.rf-report td{padding:5px 0}
+.rf-report tbody tr+tr th,.rf-report tbody tr+tr td{border-top:1px solid var(--line-soft)}
+.rf-report .rf-pill{min-height:30px;font-size:15px}
 .rf-grade{display:flex;flex-direction:column;gap:14px;padding:20px 22px 22px;border-radius:16px;background:var(--surface-sunk)}
 .rf-grade .rf-fact{grid-template-columns:110px minmax(0,1fr)}
 .rf-why{margin:0;font-size:17px;line-height:1.5}
