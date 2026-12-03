@@ -77,7 +77,8 @@ A press on a drawer line scrolls there smoothly.
   should happen next, social justice). Fill to three with sources and
   complexity only when fewer than three checks are open. Who to root for or
   against is never first: other gaps go ahead of it. A student who is
-  consistently late (two or more late marks) gets his line as one of the
+  consistently late (two or more late first submissions, from
+  `node scripts/late-history.mjs <class>`, never from the grade letters) gets his line as one of the
   three: "I'll encourage you to plan ahead and make sure you leave yourself
   plenty of time to do good work and get this in by the deadline." Never the same
   three for everyone: "why are you listing the same stuff for everyone?
