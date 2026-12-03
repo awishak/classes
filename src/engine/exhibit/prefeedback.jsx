@@ -143,9 +143,11 @@ const PR_CSS = `
 // feedback can open the words under it. Andrew, 2026-12-03: "everything you
 // say in TA feedback or in the table should be sourced from their work. when
 // i click on it, it should pop up for me with what they said."
-function fieldsOf(c) {
+function fieldsOf(c, read) {
   const out = [{ k: "headline", label: "Headline", text: c.headline }, { k: "summary", label: "Summary", text: c.summary }, { k: "topic", label: "Topic", text: c.topic?.text }, { k: "topic", label: "Modification to the topic", text: c.topic?.change }, { k: "part", label: PART_SAY, text: c.part }];
   for (const [k, say] of asksOf(c.cls)) out.push({ k: "q_" + k, label: say, text: c.asks?.["q_" + k] });
+  // A film's transcript and its audio file, as the TA heard it (read.heard.text, a transcript made off the file).
+  out.push({ k: "film", label: "Transcript or description of the film", text: c.film?.text }, { k: "film", label: "Audio file, transcribed", text: read?.heard?.text });
   (c.pages || []).forEach((p, i) => out.push({ k: "pages", label: "Page " + (i + 1) + ", " + (p.name || "no name"), text: p.plan || "No plan written." }));
   return out.filter(f => String(f.text || "").trim());
 }
@@ -155,9 +157,9 @@ const CHECK_FROM = { pages: ["pages"], justice: ["q_learn", "summary"], problem:
 // Where a thing to work on looks, by its title.
 const workKeys = (title) => (/source/i.test(title) ? null : /interview/i.test(title) ? ["q_who"] : /part|contribution|unique/i.test(title) ? ["part", "q_unique", "q_new"] : /social justice/i.test(title) ? ["q_learn", "summary"] : /page/i.test(title) ? ["pages"] : ["headline", "summary", "topic"]);
 /** The blocks behind one line: the answer that holds the quote, or the answers the line is about; all of it when neither is known. */
-function saidFor(c, quote, keys) {
+function saidFor(c, quote, keys, read) {
   // A line can rest on more than one thing they said; every answer that holds one of the quotes shows.
-  const all = fieldsOf(c), qs = [].concat(quote || []).map(plain).filter(Boolean);
+  const all = fieldsOf(c, read), qs = [].concat(quote || []).map(plain).filter(Boolean);
   const hit = all.filter(f => qs.some(q => plain(f.text).includes(q)));
   if (hit.length) return hit;
   const by = keys ? all.filter(f => keys.includes(f.k)) : [];
@@ -248,6 +250,8 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
               {c.handed && c.handed !== firstIn ? <Pill>Submitted again {stamp(c.handed)}</Pill> : null}
             </Fact>
             <Fact label="Status"><Pill tone={tone}>{state}</Pill></Fact>
+            {/* Andrew, 2026-12-03: "make it clear to me at overview if they are doing exhibit, film, html." */}
+            <Fact label="Making"><Pill>{c.way === "film" ? "Film" : c.way === "html" ? "Their own HTML" : "Exhibit"}</Pill>{c.film?.audio ? <Pill>Audio file submitted</Pill> : null}</Fact>
             {/* Andrew, 2026-12-03: "call it a health check," and of two students,
                 "keep it where it is. but put them in one row." */}
             <Fact label="Health check">{names.map(n => <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who"><StudentLink config={config} student={n}>{shortName(n)}</StudentLink></span> : null}<Standing config={config} name={n} report={standing(n)} /></span>)}</Fact>
@@ -281,7 +285,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
         <div className="afb-card">
           <div className="afb-from">
             <h3 className="apr-pl">{typeof pre.work === "string" ? "Things to work on" : "Things to work on, a draft"}</h3>
-            {points.length ? <div className="afb-body"><ol className="afb-list">{points.map((pt, i) => <li key={i}><button type="button" className="rf-src pt-focus pr-pt" onClick={() => setWords({ title: pt.title || "Things to work on", quote: read?.workFrom?.[i] || "", blocks: saidFor(c, read?.workFrom?.[i], workKeys(pt.title)) })}>{pt.title ? <b className="afb-t">{pt.title}</b> : null}<span>{pt.text}</span></button></li>)}</ol></div> : <NoteBody note="Nothing drafted yet." />}
+            {points.length ? <div className="afb-body"><ol className="afb-list">{points.map((pt, i) => <li key={i}><button type="button" className="rf-src pt-focus pr-pt" onClick={() => setWords({ title: pt.title || "Things to work on", quote: read?.workFrom?.[i] || "", blocks: saidFor(c, read?.workFrom?.[i], workKeys(pt.title), read) })}>{pt.title ? <b className="afb-t">{pt.title}</b> : null}<span>{pt.text}</span></button></li>)}</ol></div> : <NoteBody note="Nothing drafted yet." />}
           </div>
         </div>
         {words ? <Said title={words.title + ", in their words"} blocks={words.blocks} quote={words.quote} onClose={() => setWords(null)} /> : null}
@@ -290,7 +294,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
         {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
         {read ? (
           <div className="apr-read">
-            <p className="apr-lede"><b>{yes} of {checks.length} yes.</b> {read.mine?.good ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Their pre-production", quote: read.mine.from || "", blocks: saidFor(c, read.mine.from, null) })}>{read.mine.good}</button> : null}</p>
+            <p className="apr-lede"><b>{yes} of {checks.length} yes.</b> {read.mine?.good ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Their pre-production", quote: read.mine.from || "", blocks: saidFor(c, read.mine.from, null, read) })}>{read.mine.good}</button> : null}</p>
             {(read.mine?.flags || []).length ? <p className="apr-lede"><b>For your eyes only.</b> {read.mine.flags.join(" ")}</p> : null}
             {changed.length ? <p className="apr-lede"><b>Changed since the TA feedback was written.</b> {changed.map(([say, was, now]) => say + ": was “" + (was || "blank") + "”, now “" + (now || "blank") + "”").join(". ")}</p> : null}
             {/* Andrew, 2026-12-03: "why so much white space, why not things in
@@ -299,7 +303,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
               <thead><tr><th scope="col">Check</th><th scope="col">Their words</th><th scope="col">Why</th><th scope="col">Your call</th></tr></thead>
               <tbody>
                 {checks.map(k => { const r = read.checks[k.k], ok = okOf(read, pre, k.k), his = pre.his?.[k.k] || {};
-                  const open = () => setWords({ title: k.name, quote: r.quote || "", blocks: saidFor(c, r.quote, CHECK_FROM[k.k]) });
+                  const open = () => setWords({ title: k.name, quote: r.quote || "", blocks: saidFor(c, r.quote, CHECK_FROM[k.k], read) });
                   return (
                     <tr id={"rf-ck-" + k.k} className={ok ? "apr-meets" : "apr-partly"} key={k.k}>
                       <th scope="row"><span className="pr-ck">{k.name}</span><Rate ok={ok} /></th>
@@ -323,7 +327,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
                 <tr id="rf-ck-sources">
                   <th scope="row"><span className="pr-ck">Sources</span></th>
                   <td><p className="pr-cell">They read: {SOURCE_LINES[src]}</p></td>
-                  <td>{read.sourcesWhy ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Sources", quote: read.sourcesFrom || "", blocks: saidFor(c, read.sourcesFrom, null) })}><span className="pr-cell">{read.sourcesWhy}</span></button> : null}</td>
+                  <td>{read.sourcesWhy ? <button type="button" className="rf-src pt-focus" onClick={() => setWords({ title: "Sources", quote: read.sourcesFrom || "", blocks: saidFor(c, read.sourcesFrom, null, read) })}><span className="pr-cell">{read.sourcesWhy}</span></button> : null}</td>
                   <td><div className="pr-call">{Object.keys(SOURCE_LINES).map(k => <Chip key={k} on={src === k} onClick={() => { setPre(p => ({ ...p, src: k })); send({ ...flush(), src: k }); }}>{SOURCE_SAY[k]}</Chip>)}</div></td>
                 </tr>
               </tbody>

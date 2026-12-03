@@ -202,6 +202,11 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
           {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
           {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
           {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
+          {/* A film's pre-production can be a link, a transcript or an audio file. Andrew, 2026-12-03, asked for a team's audio file to be used in the evaluation. */}
+          {c.film?.url && <span className="pt-text"><b>Film link.</b> <a href={c.film.url} target="_blank" rel="noreferrer">{c.film.url}</a></span>}
+          {c.film?.audio && <span className="pt-text"><b>Audio file.</b><audio controls preload="metadata" src={c.film.audio} style={{ display: "block", width: "100%", maxWidth: 560, marginTop: 6 }} /></span>}
+          {c.film?.audio && reads[c.id]?.heard?.text && <span className="pt-text"><b>Audio file, transcribed.</b> {reads[c.id].heard.text}</span>}
+          {c.film?.text && <span className="pt-text" style={{ whiteSpace: "pre-wrap" }}><b>Transcript or description.</b> {c.film.text}</span>}
           {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
           <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>

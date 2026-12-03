@@ -75,6 +75,14 @@ A press on a drawer line scrolls there smoothly.
   his own: "Projects that have numerous and varied sources seem more credible."
   "Additional interviews will add dynamism." Say what is working, then the
   general principle, then a light pointer to this project.
+- **His wording for the stock lines.** "Additional voices", never "one more
+  voice would round it out". For sources, never "academic ones": "more high
+  quality sources will make it that much stronger."
+- **Listen to what they submitted.** A film's pre-production can be an audio
+  file. Transcribe it before writing feedback (transcribe.py in
+  ~/Projects/final-pre-grading, on this Mac), put the transcript in the read
+  as `heard.text`, and quote it like any answer. The Overview says what they
+  are making: Exhibit, Film or Their own HTML.
 - **Root for or against.** The moral judgment is never "good" and "bad". It
   is "who we might want to root for or against, at least in a subtle way."
 - **"Your part in this" quotes how they said they would make it their own,**

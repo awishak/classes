@@ -42,7 +42,7 @@ const reads = {};
 for (const [id, r] of Object.entries(mine)) {
   const p = data.projects.find(x => x.id === id);
   if (!p) { console.error(id + ": not in the pull"); bad++; continue; }
-  const words = flat([p.headline, p.summary, p.topic?.text, p.topic?.change, p.part?.text, ...p.answers.map(a => a.text), ...p.pages.map(g => g.name + " " + g.plan)].join(" \n "));
+  const words = flat([p.headline, p.summary, p.topic?.text, p.topic?.change, p.part?.text, ...p.answers.map(a => a.text), ...p.pages.map(g => g.name + " " + g.plan), p.film?.text, r.heard?.text].join(" \n "));
   for (const [k, c] of Object.entries(r.checks || {})) {
     if (!known.has(k)) { console.error(id + ": no check called " + k); bad++; }
     if (c.quote && !words.includes(flat(c.quote))) { console.error(id + " " + k + ": the quote is not in their words: " + c.quote); bad++; }

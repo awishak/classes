@@ -58,7 +58,7 @@ const projects = docs.map(d => ({
   ...(ALL_TOPICS.includes(cls) ? { part: { say: PART_SAY, text: String(d.part || "").trim() } } : {}),
   pages: (d.pages || []).filter(p => p && !p.gone).map(p => ({ name: String(p.name || "").trim(), plan: String(p.plan || "").trim(), blocks: (p.blocks || []).filter(b => b && !b.gone).length })),
   sources: (d.sources || []).filter(s => s && !s.gone).map(s => ({ kind: s.kind || "", cite: String(s.cite || s.title || "").trim(), url: s.url || "", note: String(s.note || "").trim() })),
-  film: d.way === "film" ? { url: d.film?.url || "", text: String(d.film?.text || "").slice(0, 2000) } : undefined,
+  film: d.way === "film" ? { url: d.film?.url || "", audio: d.film?.audio || "", audioName: d.film?.audioName || "", text: String(d.film?.text || "") } : undefined,
   grades: Object.fromEntries((d.makers || []).map(m => [lower(m), gradesOf(nameOf.get(lower(m)) || "")])),
 })).sort((a, b) => (a.handed || Infinity) - (b.handed || Infinity));
 
