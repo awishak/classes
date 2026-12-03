@@ -71,6 +71,13 @@ A press on a drawer line scrolls there smoothly.
   say in TA feedback or in the table should be sourced from their work."
 - **The health check chip opens a grade report:** the status, the reason
   for it, and every assignment with its grade.
+- **The three things come from what that team did.** Start with the checks
+  the team did not meet, worded as his own worksheet question or stock line
+  (the problem, who to root for or against, the interview, their part, what
+  should happen next, social justice). Fill to three with sources and
+  complexity only when fewer than three checks are open. Never the same
+  three for everyone: "why are you listing the same stuff for everyone?
+  base it on what they do."
 - **One line of what is working, then exactly three things to work on.**
   "Overall" is not a thing to work on: it is `top` in the read and leads the
   card with no number. One of the three encourages complexity, in his words:
