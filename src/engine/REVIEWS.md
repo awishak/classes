@@ -40,8 +40,8 @@ final pre-production review (`exhibit/pages.jsx` ExhibitReview, with
 
 1. **Overview.** Faces big, the name big, then labeled facts with the value
    in a chip: "Submitted:" the time and the late clock; "Status:" where the
-   work stands; "Health check:" (his name; never "past performance") beside
-   each student's own face and name, two students side by side, in his five
+   work stands; "Health check:" (his name; never "past performance") a row
+   of the facts like the others, two students in the one row, in his five
    words from the Summary tab (All
    great, All good, Fine, Worried, Should drop), never a letter and no list
    of past grades (he took "Grades so far" out). The right side holds the grade: "Proposed:"

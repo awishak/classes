@@ -404,10 +404,8 @@ a.rf-opt:hover{background:var(--surface-sunk)}
 .rf-over{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:28px 40px;align-items:start}
 .rf-over>.rf-h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .rf-id{display:flex;flex-direction:column;gap:18px;min-width:0}
-.rf-people{display:flex;gap:24px 36px;flex-wrap:wrap}
-.rf-person{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:12px}
-.rf-person .rf-fact{grid-template-columns:auto minmax(0,1fr)}
-.rf-two .rf-name{font-size:clamp(26px,2.4vw,36px)}
+.rf-faces{display:flex;gap:14px;flex-wrap:wrap}
+.rf-vals{column-gap:20px}
 .rf-name{margin:0;font-family:var(--pt-serif);font-size:clamp(32px,3.6vw,52px);font-weight:500;line-height:1.05;overflow-wrap:anywhere}
 .rf-facts{display:flex;flex-direction:column;gap:12px}
 .rf-fact{display:grid;grid-template-columns:180px minmax(0,1fr);gap:6px 12px;align-items:start}

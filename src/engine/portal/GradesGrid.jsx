@@ -32,6 +32,7 @@ import { ThemeStyle } from "../ThemeShell.jsx";
 import { PORTAL_CSS } from "./style.js";
 import { Chip, Gm, Face } from "./bits.jsx";
 import * as TOKENS from "../tokens.js";
+import { latenessOf } from "../lateness.js";
 
 const F = TOKENS.FONT.body;
 // What a cell reads. The long words need short forms to fit a cell.
@@ -118,11 +119,35 @@ export function studentStatus(config, data, assignments, name) {
   // Andrew, 2026-12-03, of two strong students marked Fine for one missed
   // check-in and one Not quite: "fine should take 2 slips for sure." A slip
   // is a C, a Not quite or a miss. One slip alone is All good.
-  const slips = letters.filter(l => l === "C" || l === "Not quite").length + misses;
+  const slips = slipsOf(config, data, assignments, name).reduce((n, x) => n + x.n, 0);
   if (slips >= 2) return statusById("fine");
-  if (slips === 1 || has("B", "Completed with Revisions", "Late but complete")) return statusById("good");
+  if (slips >= 1 || has("B", "Completed with Revisions", "Late but complete")) return statusById("good");
   return statusById("great");
 }
+
+// Andrew, 2026-12-03: "the stories should weigh more. being on time should
+// weigh more," and yes to these three rules. A slip is a C, a Not quite or a
+// miss, and it counts 1. On a big piece, one the plan weighs 15 or more (the
+// stories, the sit-downs, the final), it counts 2. On work the plan weighs 0
+// (pre-production, check-ins, preferences) it counts half. Late work is a
+// slip of its own whatever the grade: 1 up to a day late, 2 past a day, and
+// half of that on zero-weight work.
+const BIG = 15, DAY_MS = 24 * 3600 * 1000;
+const sizeOf = (asg) => { const w = Number(asg.weight) || 0; return w >= BIG ? 2 : w > 0 ? 1 : 0.5; };
+/** Every slip a student has: [{ title, what, n }]. */
+export function slipsOf(config, data, assignments, name) {
+  const out = [];
+  assignments.forEach(asg => {
+    const title = asg.title || asg.id, size = sizeOf(asg), out_ = !!boardOf(data, asg.id).released, c = cellOf(config, data, asg, name);
+    const counted = (out_ && c.letter) || (!out_ && c.kind === "pending");
+    if (counted && (c.letter === "C" || c.letter === "Not quite")) out.push({ title, what: c.letter, n: size });
+    if (out_ && (c.kind === "missed" || c.letter === "Not submitted")) out.push({ title, what: "missing", n: size });
+    const late = latenessOf(asg, data?.assignmentLog?.[asg.id]?.[name]);
+    if (late.late) out.push({ title, what: late.text, n: (late.ms > DAY_MS ? 2 : 1) * (size === 0.5 ? 0.5 : 1) });
+  });
+  return out;
+}
+const countSay = (n) => (n === 0.5 ? "counts half" : n === 1 ? "counts 1" : "counts " + n);
 
 /**
  * The same rule with its reason: which grades or misses put the student at
@@ -143,10 +168,14 @@ export function standingReport(config, data, assignments, name) {
   if (!status) why = "Nothing is graded yet.";
   else if (status.id === "drop") why = with_("F").length ? "An F: " + say(with_("F")) + "." : missed.length >= 3 ? "Three or more missing: " + say(missed) + "." : pct != null && pct < 60 ? "Under 60 so far." : "Nothing graded and nothing turned in.";
   else if (status.id === "worried") why = with_("D", "Incomplete").length ? "A D or an Incomplete: " + say(with_("D", "Incomplete")) + "." : "Two missing: " + say(missed) + ".";
-  else if (status.id === "fine") why = "Two or more slips: " + say([...with_("C", "Not quite"), ...missed]) + ".";
-  else if (status.id === "good") { const slip = [...with_("C", "Not quite"), ...missed], b = with_("B", "Completed with Revisions", "Late but complete");
-    why = [slip.length ? "One slip: " + say(slip) + "." : "", b.length ? "A B, Completed with Revisions or Late but complete: " + say(b) + "." : ""].filter(Boolean).join(" "); }
-  else why = "Every grade is an A or Complete, and nothing is missing.";
+  else {
+    const slips = slipsOf(config, data, assignments, name), total = slips.reduce((n, x) => n + x.n, 0);
+    const list = slips.map(x => x.title + " (" + x.what + ", " + countSay(x.n) + ")").join("; ");
+    const b = with_("B", "Completed with Revisions", "Late but complete");
+    if (status.id === "fine") why = "Slips add to " + total + ", and Fine starts at 2: " + list + ".";
+    else if (status.id === "good") why = [slips.length ? "Slips add to " + total + ": " + list + "." : "", b.length ? "A B, Completed with Revisions or Late but complete: " + say(b) + "." : ""].filter(Boolean).join(" ");
+    else why = slips.length ? "Slips add to " + total + ", under 1: " + list + "." : "Every grade is an A or Complete, nothing is missing and nothing was late.";
+  }
   return { status, why, rows, pct };
 }
 
