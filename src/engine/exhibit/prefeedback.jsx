@@ -19,6 +19,7 @@ import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
 import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
 import { savePre } from "./client.js";
+import { StudentLink } from "../StudentPage.jsx";
 import { Part, Fact, Pill, Clock, Standing, Said, lateLevel, shortName } from "../ReviewFrame.jsx";
 import { lateText } from "../lateness.js";
 
@@ -237,8 +238,9 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
       <style>{REVIEW_CSS + FEEDBACK_CSS + PR_CSS}</style>
       <Part id="rf-overview" name="Overview" className="rf-over">
         <div className="rf-id">
-          <span className="rf-faces">{names.map(n => <Avatar key={n} profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={132} />)}</span>
-          <h3 className="rf-name">{names.join(" and ")}</h3>
+          {/* Andrew, 2026-12-03: "when i click on a student, it should go to their profile." */}
+          <span className="rf-faces">{names.map(n => <StudentLink key={n} config={config} student={n} plain><Avatar profile={{ avatar: photos[n] }} name={n} accent={config.accent} size={132} /></StudentLink>)}</span>
+          <h3 className="rf-name">{names.map((n, i) => <span key={n}>{i ? " and " : ""}<StudentLink config={config} student={n}>{n}</StudentLink></span>)}</h3>
           <div className="rf-facts">
             <Fact label="Submitted">
               {firstIn ? <Pill>{stamp(firstIn)}</Pill> : <Pill>Not submitted</Pill>}
@@ -248,7 +250,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
             <Fact label="Status"><Pill tone={tone}>{state}</Pill></Fact>
             {/* Andrew, 2026-12-03: "call it a health check," and of two students,
                 "keep it where it is. but put them in one row." */}
-            <Fact label="Health check">{names.map(n => <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who">{shortName(n)}</span> : null}<Standing config={config} name={n} report={standing(n)} /></span>)}</Fact>
+            <Fact label="Health check">{names.map(n => <span className="pr-line" key={n}>{names.length > 1 ? <span className="pr-who"><StudentLink config={config} student={n}>{shortName(n)}</StudentLink></span> : null}<Standing config={config} name={n} report={standing(n)} /></span>)}</Fact>
           </div>
         </div>
         {/* Andrew, 2026-12-03: "Grade should be part of overview. Use that right side space." */}
