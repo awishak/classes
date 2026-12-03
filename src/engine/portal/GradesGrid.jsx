@@ -115,8 +115,12 @@ export function studentStatus(config, data, assignments, name) {
   if (!letters.length && !misses) return waiting ? null : statusById("drop");
   if (has("F") || misses >= 3 || (pct != null && pct < 60)) return statusById("drop");
   if (has("D", "Incomplete") || misses >= 2) return statusById("worried");
-  if (has("C", "Not quite") || misses === 1) return statusById("fine");
-  if (has("B", "Completed with Revisions", "Late but complete")) return statusById("good");
+  // Andrew, 2026-12-03, of two strong students marked Fine for one missed
+  // check-in and one Not quite: "fine should take 2 slips for sure." A slip
+  // is a C, a Not quite or a miss. One slip alone is All good.
+  const slips = letters.filter(l => l === "C" || l === "Not quite").length + misses;
+  if (slips >= 2) return statusById("fine");
+  if (slips === 1 || has("B", "Completed with Revisions", "Late but complete")) return statusById("good");
   return statusById("great");
 }
 
@@ -139,8 +143,9 @@ export function standingReport(config, data, assignments, name) {
   if (!status) why = "Nothing is graded yet.";
   else if (status.id === "drop") why = with_("F").length ? "An F: " + say(with_("F")) + "." : missed.length >= 3 ? "Three or more missing: " + say(missed) + "." : pct != null && pct < 60 ? "Under 60 so far." : "Nothing graded and nothing turned in.";
   else if (status.id === "worried") why = with_("D", "Incomplete").length ? "A D or an Incomplete: " + say(with_("D", "Incomplete")) + "." : "Two missing: " + say(missed) + ".";
-  else if (status.id === "fine") why = with_("C", "Not quite").length ? "A C or a Not quite: " + say(with_("C", "Not quite")) + "." : "One missing: " + say(missed) + ".";
-  else if (status.id === "good") why = "A B, Completed with Revisions or Late but complete: " + say(with_("B", "Completed with Revisions", "Late but complete")) + ".";
+  else if (status.id === "fine") why = "Two or more slips: " + say([...with_("C", "Not quite"), ...missed]) + ".";
+  else if (status.id === "good") { const slip = [...with_("C", "Not quite"), ...missed], b = with_("B", "Completed with Revisions", "Late but complete");
+    why = [slip.length ? "One slip: " + say(slip) + "." : "", b.length ? "A B, Completed with Revisions or Late but complete: " + say(b) + "." : ""].filter(Boolean).join(" "); }
   else why = "Every grade is an A or Complete, and nothing is missing.";
   return { status, why, rows, pct };
 }
