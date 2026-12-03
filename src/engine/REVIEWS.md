@@ -85,9 +85,11 @@ A press on a drawer line scrolls there smoothly.
   base it on what they do."
 - **One line of what is working, then exactly three things to work on.**
   "Overall" is not a thing to work on: it is `top` in the read and leads the
-  card with no number. One of the three encourages complexity, in his words:
-  "Stories are interesting when they are complex and have characters and
-  moving parts. Something to think about."
+  card with no number. Complexity is about perspectives and what is right
+  and wrong, not about people: "Stories are interesting when they are
+  complex, with more than one perspective and real questions about what's
+  right and what's wrong. Something to think about." The sentence after it
+  names the sides already in their work and stops.
 - **Things to work on are holistic, encouraging and general** (his words,
   2026-12-03, replacing the narrower advice of that morning). They read like
   his own: "Projects that have numerous and varied sources seem more credible."
