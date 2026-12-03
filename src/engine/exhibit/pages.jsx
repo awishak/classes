@@ -22,6 +22,8 @@ import { loadOne, loadGallery, sendNote, setState } from "./client.js";
 import { getSession } from "../session.js";
 import { Shell } from "../audiostory/control.jsx";
 import { Sec, Row, Btn, Chip } from "../portal/bits.jsx";
+import { usePhotos } from "../photos.js";
+import { PreRead, PreSummary } from "./prefeedback.jsx";
 
 const NOTE_CSS = `
 .xn{position:relative}
@@ -159,9 +161,16 @@ export function ExhibitReview({ config, roster = [] }) {
   const [got, setGot] = useState(null), [err, setErr] = useState(""), [showWho, setShowWho] = useState(false);
   const load = () => loadGallery(config.id, true).then(setGot).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [photos] = usePhotos(config.storageKey);
   if (err) return <Shell config={config}><p className="pt-sub">{err}</p></Shell>;
   if (!got) return null;
-  const cards = [...got.cards].sort((a, b) => String(a.names?.[0] || "").localeCompare(String(b.names?.[0] || "")));
+  const reads = got.reads || {}, pre = got.pre || {};
+  // Andrew, 2026-12-03, approves in batches, in "the order they submitted":
+  // submitted and waiting on him first, oldest first, then the approved, then
+  // everyone who has not submitted, by name.
+  const rank = (c) => (got.outlines?.[c.id] ? 1 : c.handed ? 0 : 2);
+  const cards = [...got.cards].filter(c => !c.staff).sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.handed || 0) - (b.handed || 0) : String(a.names?.[0] || "").localeCompare(String(b.names?.[0] || ""))));
+  const waitingOn = cards.filter(c => rank(c) === 0).length, approvedN = cards.filter(c => rank(c) === 1).length;
   const started = new Set(cards.flatMap(c => c.makers || []));
   const notStarted = roster.filter(s => s.email && !started.has(String(s.email).toLowerCase())).map(s => s.name);
   const release = (on) => setState(config.id, { released: on }).then(load).catch(e => setErr(e.message));
@@ -179,6 +188,11 @@ export function ExhibitReview({ config, roster = [] }) {
       <Chip href={`/${config.id}/exhibits`}>The gallery</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits/blocks`}>What each block does</Chip><Chip href={base + "?control"}>How the builder works</Chip>
       <Chip on={showWho} onClick={() => setShowWho(x => !x)}>Who did what</Chip>
     </div>
+    <Sec name="Pre-production review" />
+    <div className="pt-stack">
+      <p className="pt-sub">{waitingOn === 1 ? "1 team is" : waitingOn + " teams are"} submitted and waiting on you, {approvedN} approved, {cards.length - waitingOn - approvedN} not submitted. Submitted teams are first, in the order they submitted.</p>
+      <PreSummary cls={config.id} cards={cards} reads={reads} pre={pre} />
+    </div>
     <Sec name="Projects" />
     <div className="pt-stack">
       {cards.length === 0 && <div className="pt-row off"><div className="pt-main"><span className="pt-title say">Nobody has started a project yet.</span></div></div>}
@@ -186,6 +200,7 @@ export function ExhibitReview({ config, roster = [] }) {
         return <Row key={c.id} tint={all ? "done" : c.outline ? "" : "due"}>
           <span className="pt-title">{c.headline || "No headline yet"}</span>
           <span className="pt-meta">{(c.names || []).join(" and ")} · {wayOf(c)} · {(c.words || 0).toLocaleString("en-US")} words · Last change {stamp(c.updated)}</span>
+          {(c.handed || reads[c.id] || pre[c.id]) ? <PreRead config={config} c={c} read={reads[c.id]} pre={pre[c.id]} grades={got.grades || {}} photos={photos} approved={!!got.outlines?.[c.id]} onDone={load} /> : null}
           {c.topic?.text && <span className="pt-text"><b>Topic.</b> {c.topic.text}</span>}
           {c.topic?.change && <span className="pt-text"><b>{c.topic.text ? "Modification." : "Topic, written in."}</b> {c.topic.change}</span>}
           {c.part && <span className="pt-text"><b>Their part.</b> {c.part}</span>}
@@ -223,6 +238,18 @@ const RULES = [
     "Until Mark pre-production complete is pressed for a team on the review page, pre-production is the only step that team sees. Pressing the chip again closes the other steps.",
     "Due Thursday, December 3, at 11:59 PM. The review page says Done once a topic picked or written in, a headline, a summary and a plan on every page are there.",
     "Nothing locks on December 3. Pre-production is the skeleton the student keeps building on, in the same file.",
+  ]],
+  ["The pre-production review", [
+    "On the review page, teams that have submitted come first, in the order they submitted, then the approved teams, then everyone else by name. A table above the list counts each check across the teams read so far.",
+    "Above a submitted team's work is the review: the students' pictures, their grades so far, Claude's read of the team, anything flagged for the instructor alone, and what the team has changed since the read.",
+    "Each check has a mark, the team's own words, and the reason for the mark. Works and Doesn't work change the mark. One sentence typed under a check shows on the team's card.",
+    "COMM 3 is checked on its pages, the tie to social justice, the four parts of a frame (define the problem, diagnose the cause, make a moral judgment, suggest a remedy), the interview, and the student's own part. COMM 118 is checked on its pages, the concepts from class, three concepts named, the definitions, what makes the project unique, and the interview.",
+    "Nothing on pre-production asks for a moral judgment. A team that made one gets a checkmark. A team that did not gets a reminder in place of a mark.",
+    "Sources get one of three lines, picked on the review. An exhibit with fewer than four pages gets a reminder on its Pages tile.",
+    "Things to work on starts as Claude's draft and is the instructor's to edit. The note is his alone.",
+    "A team sees nothing until Send feedback or Approve is pressed. Send feedback shows the team its card and leaves the team on pre-production. Approve shows the card, opens the rest of the builder for that team, and writes and releases the grade for the Final pre-production document: Complete, Late but complete when the first submit came after the deadline, or Not quite when that is picked.",
+    "If other cards on that grade board are sorted and not yet released, Approve puts the team's card on the board and releases nothing, and says so.",
+    "The card sits at the top of the builder on every step, with a Hide button. Claude's read of the team and the reasons for the marks are never on the card.",
   ]],
   ["Saving and the deadline", [
     "There is no hand-in button. The builder saves about a second after each change.",

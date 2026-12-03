@@ -37,12 +37,15 @@
 // POST ?class=  { op: "noteGone", id, note }       a maker or the instructor
 // POST ?class=  { op: "vote", id, preview, block, option }   a reader, on a poll block: { ok, votes }
 // POST ?class=  { op: "state", released, unlock: { id, until }, outline: { id, ok } }   the instructor
+// POST ?class=  { op: "pre", id, note, work, his, src, send, approve, grade }   the instructor, on a team's pre-production: { ok, pre, outlines, said }
 
 import { createHash, randomBytes } from "node:crypto";
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
-import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
+import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, OUTLINE_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
+import { PRE_AID, PRE_GRADES, feedbackOf, gradeFor } from "../src/engine/exhibit/premodel.js";
+import { placeCard, releasePatch, releaseStateOf, boardOf } from "../src/engine/grades.js";
 
 const BUCKET = "instructor";
 const MEDIA = "notes";
@@ -123,6 +126,56 @@ async function topicsFor(cls, file, makers, nameOf) {
   }));
   return per.flat();
 }
+// The review of pre-production (src/engine/exhibit/premodel.js). Andrew,
+// 2026-12-03: "i'd like to release their access to the final project builder
+// in batches, so when i approve a student or pairs work, it should give them
+// access." Claude's read of each team is one file, his notes and calls are
+// another, and a team reads neither until he sends the feedback or approves.
+const readsFor = (cls) => `exhibits/${cls}/_read.json`;
+const preFor = (cls) => `exhibits/${cls}/_pre.json`;
+const fileOr = async (object) => { const v = await readJson(object); return v && !v.__error && typeof v === "object" ? v : {}; };
+const rowOf = async (id) => {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.${encodeURIComponent(id)}&select=data`, { headers: serviceHeaders(), cache: "no-store" });
+  const rows = r.ok ? await r.json().catch(() => null) : null;
+  return rows?.[0]?.data || null;
+};
+const patchRow = async (id, data) => {
+  const w = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.${encodeURIComponent(id)}&select=id`, { method: "PATCH", headers: { ...serviceHeaders(), Prefer: "return=representation" }, body: JSON.stringify({ data }) });
+  const out = w.ok ? await w.json().catch(() => []) : [];
+  return w.ok && out.length > 0;
+};
+// Each student's released grades so far, by roster name, in the plan's order.
+// Andrew, 2026-12-03: "i do want to see their grades on previous assignments.
+// for my eyes only."
+async function gradesSoFar(cls) {
+  const [klass, plan] = await Promise.all([rowOf(CLASSES[cls]), rowOf(CLASSES[cls] + "-plan")]);
+  const log = klass?.assignmentLog || {}, out = {};
+  for (const a of plan?.assignments || []) for (const [name, events] of Object.entries(log[a.id] || {})) {
+    const g = (events || []).filter(e => e.type === "grade" && !e.deleted).pop();
+    if (g) (out[name] = out[name] || []).push({ title: a.title || a.id, letter: g.letter || "" });
+  }
+  return out;
+}
+// The grade for pre-production, written the way scripts/grade-moves.mjs writes
+// one: the card on the plan row's board, the grade in the class row's log. He
+// asked that approving write the grade too ("or a not quite if it sucks, i'll
+// say so"). A release sends every sorted card on the board, so when a card he
+// sorted by hand is waiting there unreleased, the cards are placed and nothing
+// is released; the answer says so.
+async function gradeTeam(cls, names, bucket) {
+  const [klass, plan] = await Promise.all([rowOf(CLASSES[cls]), rowOf(CLASSES[cls] + "-plan")]);
+  if (!klass || !plan) return "The grade was not written: the class did not load.";
+  if (!(plan.assignments || []).some(a => a.id === PRE_AID)) return "";
+  let next = { ...klass, gradeBoard: plan.gradeBoard || {} }, now = Date.now();
+  const before = boardOf(next, PRE_AID), logs = klass.assignmentLog?.[PRE_AID] || {};
+  const others = Object.keys(before.cards || {}).filter(n => !names.includes(n) && ["new", "changed", "withdrawn"].includes(releaseStateOf(before, logs[n], n)));
+  for (const n of names) next = placeCard(next, PRE_AID, n, bucket, now++);
+  if (!(await patchRow(CLASSES[cls] + "-plan", { ...plan, gradeBoard: next.gradeBoard }))) return "The grade was not written: the board did not save.";
+  if (others.length) return "The grade is on the board, not released: other cards on this board are waiting to be released.";
+  next = releasePatch(next, PRE_AID, now++);
+  const ok = (await patchRow(CLASSES[cls] + "-plan", { ...plan, gradeBoard: next.gradeBoard })) && (await patchRow(CLASSES[cls], { ...klass, assignmentLog: next.assignmentLog }));
+  return ok ? "" : "The grade is on the board, but the release did not save.";
+}
 const idFor = (cls, makers) => createHash("sha256").update(cls + "\n" + makers.join("\n")).digest("hex").slice(0, 10);
 const stateOf = async (cls) => { const s = await readJson(stateFor(cls)); return s && !s.__error ? s : {}; };
 // Andrew, 2026-12-02, on changing between exhibit, film and own HTML: "allow
@@ -165,7 +218,9 @@ export default async function handler(req, res) {
       if (!released && !instructor) return res.status(200).json({ ok: true, released: false, cards: [] });
       const docs = await listDocs(cls);
       const shown = instructor && q.all ? docs : docs.filter(d => d.headline && !d.staff);
-      return res.status(200).json({ ok: true, released, unlocks: instructor ? state.unlocks || {} : undefined, outlines: instructor ? state.outlines || {} : undefined, due: FINAL_DUE, cards: shown.map(d => cardOf(d, cls, instructor && !!q.all)) });
+      // His review page also gets Claude's read of each team, his own notes and calls, and each student's grades so far.
+      const review = instructor && q.all ? { reads: (await fileOr(readsFor(cls))).reads || {}, pre: await fileOr(preFor(cls)), grades: await gradesSoFar(cls) } : {};
+      return res.status(200).json({ ok: true, released, unlocks: instructor ? state.unlocks || {} : undefined, outlines: instructor ? state.outlines || {} : undefined, due: FINAL_DUE, cards: shown.map(d => cardOf(d, cls, instructor && !!q.all)), ...review });
     }
     if (q.mine) {
       if (!email) return res.status(401).json({ ok: false, error: "Sign in to open your project." });
@@ -193,7 +248,11 @@ export default async function handler(req, res) {
         if (!lockOf(state, id)) await writeJson(fileFor(cls, id), doc);
       }
       const topics = staff ? [] : await topicsFor(cls, team.file, makers, nameOf);
-      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full: (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true });
+      const full = (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true;
+      // The feedback on pre-production, once he has sent it to this team or approved them.
+      const mine = (await fileOr(preFor(cls)))[id];
+      const feedback = mine?.sent ? feedbackOf(cls, ((await fileOr(readsFor(cls))).reads || {})[id], mine, { approved: full, pages: doc.way === "exhibit" ? (doc.pages || []).filter(p => p && !p.gone && String(p.name || "").trim()).length : null }) : null;
+      return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full, feedback });
     }
     const id = idOfSlug(q.id);
     if (!id) return res.status(400).json({ ok: false, error: "Which project?" });
@@ -221,6 +280,45 @@ export default async function handler(req, res) {
     if (body.unlock?.id) { next.unlocks = { ...(next.unlocks || {}) }; if (body.unlock.until) next.unlocks[idOfSlug(body.unlock.id)] = String(body.unlock.until); else delete next.unlocks[idOfSlug(body.unlock.id)]; }
     if (!(await writeJson(stateFor(cls), next))) return res.status(502).json({ ok: false, error: "The store did not take the change." });
     return res.status(200).json({ ok: true, state: next });
+  }
+
+  // His side of the pre-production review: a note, the things to work on, his
+  // call on any check, the sources line, and the two presses. Send shows the
+  // team their feedback and leaves them on pre-production ("the feedback, and
+  // they stay on pre-production until you approve"). Approve sends it, opens
+  // the rest of the builder for that team, and writes the grade.
+  if (op === "pre") {
+    if (!instructor) return res.status(401).json({ ok: false, error: "The review is the instructor's." });
+    const id = idOfSlug(body.id);
+    const doc = id ? await readJson(fileFor(cls, id)) : null;
+    if (!doc || doc.__error) return res.status(404).json({ ok: false, error: "There is no project at this address." });
+    const all = await fileOr(preFor(cls));
+    const cur = { ...(all[id] || {}) };
+    if (typeof body.note === "string") cur.note = body.note.slice(0, 6000);
+    if (typeof body.work === "string") cur.work = body.work.slice(0, 6000);
+    if (["good", "work", "none"].includes(body.src)) cur.src = body.src;
+    if (body.his && typeof body.his === "object") {
+      cur.his = { ...(cur.his || {}) };
+      for (const [k, v] of Object.entries(body.his)) {
+        const one = { ...(typeof v?.ok === "boolean" ? { ok: v.ok } : {}), ...(String(v?.say || "").trim() ? { say: String(v.say).trim().slice(0, 600) } : {}) };
+        if (Object.keys(one).length) cur.his[String(k).slice(0, 20)] = one; else delete cur.his[String(k).slice(0, 20)];
+      }
+    }
+    let said = "", nextState = state;
+    if (body.send || body.approve) cur.sent = Date.now();
+    if (body.unsend) delete cur.sent;
+    if (body.approve) {
+      const bucket = PRE_GRADES.some(([b]) => b === body.grade) ? body.grade : gradeFor(doc.handedFirst || doc.handed, OUTLINE_DUE);
+      nextState = { ...state, outlines: { ...(state.outlines || {}), [id]: true } };
+      if (!(await writeJson(stateFor(cls), nextState))) return res.status(502).json({ ok: false, error: "The store did not take the change." });
+      const roster = await rosterOf(cls);
+      const names = (doc.makers || []).map(m => (roster.find(s => s.email === lower(m)) || {}).name).filter(Boolean);
+      said = names.length ? await gradeTeam(cls, names, bucket) : "";
+      cur.approved = Date.now(); cur.grade = bucket;
+    }
+    cur.at = Date.now();
+    if (!(await writeJson(preFor(cls), { ...all, [id]: cur }))) return res.status(502).json({ ok: false, error: "The review did not save." });
+    return res.status(200).json({ ok: true, pre: cur, outlines: nextState.outlines || {}, said });
   }
 
   if (op === "note") {

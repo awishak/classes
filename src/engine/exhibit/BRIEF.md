@@ -463,3 +463,39 @@ have them give a reason for changing."
   publicDoc.
 - **Old material.** A change sets `way` and nothing else: pages, blocks, the
   film link and the HTML file stay in the file and come back on a change back.
+
+## 3 December 2026: the pre-production review
+
+Andrew asked for what the audio story pre-production got: Claude reads every
+team, he approves in batches, and a team reads feedback at the top of the
+builder. His answers to 37 questions are on an artifact (the address is in
+Claude's memory, `final-pre-review`); the ones that set a rule are quoted in
+`premodel.js` and `prefeedback.jsx`.
+
+- **premodel.js** holds the checks for each class, the lines a team reads (the
+  moral judgment reminder, the three sources lines, his line to every team,
+  the four-page reminder), and `feedbackOf`, which turns a read and his calls
+  into a team's card. The server imports the file.
+- **prefeedback.jsx** is `PreCard` (the team's card, the audio feedback card's
+  look), `PreRead` (his panel above a team on `?review`) and `PreSummary`.
+- **Three files** in the instructor bucket: `exhibits/<class>/_read.json`
+  (Claude's reads), `_pre.json` (his note, things to work on, calls, sent,
+  approved, grade), and `_state.json` as before (`outlines` opens the builder).
+- **The loop.** `node scripts/final-pre-pull.mjs <class>` writes
+  `~/Projects/final-pre-grading/<class>/data.json`. Claude writes
+  `claude-read.json` there, keyed by project id. `node
+  scripts/final-pre-read-push.mjs <class> --write` checks every quote against
+  the team's words and merges the reads into the bucket. The push is safe to
+  run again: it never touches `_pre.json`.
+- **Approve** (`op: "pre"`) sends the card, sets `outlines[id]`, and writes and
+  releases the `final-pre` grade through `placeCard` and `releasePatch`, board
+  on the plan row and log on the class row. It releases nothing when other
+  sorted cards on that board are unreleased.
+- **Claude's words on the card:** "Not approved yet. Update your
+  pre-production and submit again.", "Approved. The rest of the builder is
+  open.", the four-page reminder, the group headings, and the wording of the
+  three sources lines past his own phrases. His to change.
+- **Not run against the live store** when written: the Approve press and its
+  grade. Seen as pictures on the demo page (`v=review&cls=comm3&pre=1&sent=1`,
+  `v=builder&pre=1&stage=outline`). A solo student whose builder is already
+  open sees a changed card on the next load, not live.

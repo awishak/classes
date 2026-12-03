@@ -23,7 +23,9 @@ export const loadGallery = (classId, all) => call("GET", { class: classId, galle
 export const saveDoc = (classId, doc, as) => call("POST", { class: classId }, { op: "save", doc, as });
 export const sendNote = (classId, note) => call("POST", { class: classId }, { op: "note", ...note });
 export const dropNote = (classId, note, as) => call("POST", { class: classId }, { op: "noteGone", note, as });
-export const setState = (classId, change) => call("POST", { class: classId }, { op: "state", ...change });
+/** His side of the pre-production review: { id, note, work, his, src, send, approve, grade }. */
+export const savePre = (classId, change) => call("POST", { class: classId }, { op: "pre", ...change });
+export const setState =(classId, change) => call("POST", { class: classId }, { op: "state", ...change });
 
 const AUDIO = /\.(m4a|mp3|wav|aac)$/i;
 /** What kind of file this is for the builder: image, audio, html, or "". */

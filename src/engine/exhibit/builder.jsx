@@ -39,6 +39,7 @@ import { GROUPS, noteSafe, BLOCKS, blockName, newBlock, newPage, newSource, WAYS
 import { loadMine, saveDoc, upload, loadNotes, dropNote } from "./client.js";
 import { SAY, GLYPH } from "./say.jsx";
 import Guide from "./guide.jsx";
+import { PreCard } from "./prefeedback.jsx";
 import { ExtraEditor, EXTRA_FORMS } from "./forms.jsx";
 import { ENGINE } from "../../config/registry.js";
 import { defaultCopy } from "../finalproject/sheet.jsx";
@@ -460,6 +461,10 @@ function Builder({ classId, viewer, as }) {
   const [topics, setTopics] = useState([]);        // the topics approved for this team
   const [reway, setReway] = useState(null);        // a change of kind waiting on its reason: { to, why }
   const [full, setFull] = useState(true);          // false until he marks this team's outline complete
+  // His feedback on pre-production, once he has sent it. Andrew, 2026-12-03,
+  // asked where a team sees the card: "both", the pre-production step and the
+  // top of the builder all week. So the card heads the panel on every step.
+  const [feedback, setFeedback] = useState(null);
   const [saved, setSaved] = useState("Saved");
   const [step, setStep] = useState("outline");
   const [page, setPage] = useState(0);
@@ -488,7 +493,7 @@ function Builder({ classId, viewer, as }) {
 
   useEffect(() => {
     let on = true;
-    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
+    loadMine(classId, as).then(out => { if (!on) return; if (out.waiting) { setWaiting(true); return; } const all = out.full !== false; setMe(out.me || ""); setTopics(out.topics || []); setFull(all); setFeedback(out.feedback || null); setDoc(out.doc); setLocked(out.locked); setStep(all && outlineDone(out.doc) && out.doc.way === "exhibit" ? "build" : "outline"); })
       .catch(e => on && setErr(e.message));
     return () => { on = false; };
   }, [classId, as]);
@@ -521,7 +526,7 @@ function Builder({ classId, viewer, as }) {
   // A partner's work comes in while this side is idle.
   useEffect(() => {
     if (!doc || ((doc.makers || []).length < 2 && full) || locked) return;
-    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 3000);
+    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; setFeedback(f => (JSON.stringify(f) === JSON.stringify(out.feedback || null) ? f : out.feedback || null)); if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 3000);
     return () => clearInterval(t);
   }, [classId, as, doc?.id, locked, full]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -634,6 +639,7 @@ function Builder({ classId, viewer, as }) {
           <button type="button" className="flip" onClick={() => setShowView(true)}>See the page</button></div>
       </div>
       <div className="pane" ref={pane}>
+        {feedback && <PreCard fb={feedback} headline={doc.headline} />}
         {step === "outline" && <>
           {blank && <div className="hello"><b>Start with pre-production.</b>Pick how you are making your project, give the project a headline and a summary, then name your pages. Pre-production is due {dateSay(OUTLINE_DUE)}.<br /><a href={`/${classId}/exhibits/sample`} target="_blank" rel="noopener">See a finished sample</a></div>}
           {!full && <p className="say">The rest of the builder opens once Dr. Ishak marks your pre-production complete.</p>}
