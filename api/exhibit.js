@@ -287,7 +287,8 @@ export default async function handler(req, res) {
         if (!lockOf(state, id)) await writeJson(fileFor(cls, id), doc);
       }
       const topics = staff ? [] : await topicsFor(cls, team.file, makers, nameOf);
-      const full = (staff && PRACTICE.includes(cls)) || state.outlines?.[id] === true;
+      // His own project opens the whole builder in every class, so he can show it. Andrew, 2026-12-04.
+      const full = staff || state.outlines?.[id] === true;
       // The feedback on pre-production, once he has sent it to this team or approved them.
       const mine = (await fileOr(preFor(cls)))[id];
       const feedback = mine?.sent ? feedbackOf(cls, ((await fileOr(readsFor(cls))).reads || {})[id], mine, { approved: full, pages: doc.way === "exhibit" ? (doc.pages || []).filter(p => p && !p.gone && String(p.name || "").trim()).length : null }) : null;
