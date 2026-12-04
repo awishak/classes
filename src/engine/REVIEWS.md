@@ -108,6 +108,11 @@ A press on a drawer line scrolls there smoothly.
   are making: Exhibit, Film or Their own HTML.
 - **Root for or against.** The moral judgment is never "good" and "bad". It
   is "who we might want to root for or against, at least in a subtle way."
+  Say it only when it truly fits (his words, 2026-12-03, night: "you're
+  saying the good or bad line too much"). The check is met when a reader can
+  tell who to root for or who to root against, either one, even subtly. It
+  is not met only when the plan gives a reader neither. A plan that shows
+  both sides of a question with someone to root for has met it.
 - **"Your part in this" quotes how they said they would make it their own,**
   not a fact about them.
   Their part means they have insight, not that the story is about them. Do
