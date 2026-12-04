@@ -32,7 +32,12 @@ const PF_CSS = `
 .pf-remind{background:var(--pt-dr);color:var(--pt-dr-ink)}
 .pf-remind .apr-pl{color:var(--pt-dr-ink)}
 .pf .afb-tiles:last-of-type{padding-bottom:18px}
-@container (max-width:700px){ .pf-state{margin:0 -16px;padding:12px 16px} .pf .afb-h2{font-size:20px} }
+/* The card sits in the builder's side column, far narrower than the window,
+   so the card stacks by its own width and not the window's. Andrew,
+   2026-12-04: "it's all squished. everything should be full width in that
+   frame". */
+@container (max-width:900px){ .pf .afb-three,.pf .afb-four{grid-template-columns:1fr} }
+@container (max-width:700px){ .pf-state{margin:0 -16px;padding:12px 16px} .pf .afb-h2{font-size:20px} .pf .afb-top{padding:4px 16px} .pf .afb-rows{padding:0 16px 12px} .pf .afb-from{grid-template-columns:1fr;margin:0 -16px;padding:16px} .pf .afb-rows .apr-row{grid-template-columns:1fr} }
 `;
 
 function Tile({ t }) {
