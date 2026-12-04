@@ -113,6 +113,11 @@ A press on a drawer line scrolls there smoothly.
   line keeps its words. **No clause closes on a vague "it"** (his rule in
   `~/.claude/VOICE.md`): name the thing. Both hold for what students read and
   for what is written to him.
+- **His stock AI note** (2026-12-04), for a card whose writing reads as
+  machine-made. It goes in his note at the top of the card, and only when he
+  says to put it there: "Your wording has the sound of LLM-created text.
+  Sure, you can use it to help you, but you lose your voice in the process,
+  so it's not as effective for communication as you might think it is."
 - **His wording for the stock lines.** "Additional voices", never "one more
   voice would round it out". For sources, never "academic ones": "more high
   quality sources will make it that much stronger."
