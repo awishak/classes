@@ -27,6 +27,8 @@ export const sendNote = (classId, note) => call("POST", { class: classId }, { op
 export const dropNote = (classId, note, as) => call("POST", { class: classId }, { op: "noteGone", note, as });
 /** His side of the pre-production review: { id, note, work, his, src, send, approve, grade }. */
 export const savePre = (classId, change) => call("POST", { class: classId }, { op: "pre", ...change });
+/** Have the TA feedback for one submitted team written now. Takes up to a minute. */
+export const runTa = (classId, id) => call("POST", { class: classId }, { op: "ta", id });
 export const setState =(classId, change) => call("POST", { class: classId }, { op: "state", ...change });
 
 const AUDIO = /\.(m4a|mp3|wav|aac)$/i;

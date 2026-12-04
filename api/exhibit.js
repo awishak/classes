@@ -38,13 +38,15 @@
 // POST ?class=  { op: "vote", id, preview, block, option }   a reader, on a poll block: { ok, votes }
 // POST ?class=  { op: "state", released, unlock: { id, until }, outline: { id, ok } }   the instructor
 // POST ?class=  { op: "pre", id, note, work, his, src, send, approve, grade }   the instructor, on a team's pre-production: { ok, pre, outlines, said }
+// POST ?class=  { op: "ta", id }        the instructor: writes the TA feedback for one submitted team now: { ok, read }
 
 import { createHash, randomBytes } from "node:crypto";
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
 import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, OUTLINE_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
-import { PRE_AID, PRE_GRADES, feedbackOf, gradeFor } from "../src/engine/exhibit/premodel.js";
+import { PRE_AID, PRE_GRADES, feedbackOf, gradeFor, snapOf } from "../src/engine/exhibit/premodel.js";
+import { projectOf, writeRead, lateRows, lateNoteOf, sheetKeyOf } from "../src/engine/exhibit/taread.js";
 import { placeCard, releasePatch, releaseStateOf, boardOf } from "../src/engine/grades.js";
 
 const BUCKET = "instructor";
@@ -191,6 +193,27 @@ async function fileHandIn(cls, makers, handed, handedFirst) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/worksheet_sheets?on_conflict=worksheet_key,group_key,viewer_id`, { method: "POST", headers: { ...serviceHeaders(), Prefer: "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(rows) });
   const back = r.ok ? await r.json().catch(() => []) : [];
   return Array.isArray(back) && back.length === rows.length;
+}
+// The model that writes the TA feedback. A model this key cannot reach is
+// marked `gone`, and writeRead tries the next one.
+async function askClaude(model, system, user) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("No Anthropic key is configured on the server.");
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model, max_tokens: 16000, output_config: { effort: "medium" }, system, messages: [{ role: "user", content: user }] }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error("The model said " + r.status + (data.error?.message ? ": " + data.error.message : "") + "."); e.gone = [400, 403, 404].includes(r.status); throw e; }
+  return (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+}
+// Each maker's late first submissions this term, for his planning line.
+async function lateFor(cls, people) {
+  const [klass, plan] = await Promise.all([rowOf(CLASSES[cls]), rowOf(CLASSES[cls] + "-plan")]);
+  const keys = [...new Set((plan?.assignments || []).map(sheetKeyOf).filter(Boolean))];
+  const sheets = Object.fromEntries(await Promise.all(keys.map(async k => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/worksheet_sheets?worksheet_key=eq.${encodeURIComponent(k)}&group_key=eq.${encodeURIComponent(cls)}&submitted_at=not.is.null&select=*`, { headers: serviceHeaders() });
+    return [k, r.ok ? await r.json().catch(() => []) : []];
+  })));
+  return people.map(s => ({ name: s.name, rows: lateRows(plan, klass, sheets, s) }));
 }
 const idFor = (cls, makers) => createHash("sha256").update(cls + "\n" + makers.join("\n")).digest("hex").slice(0, 10);
 const stateOf = async (cls) => { const s = await readJson(stateFor(cls)); return s && !s.__error ? s : {}; };
@@ -344,6 +367,39 @@ export default async function handler(req, res) {
     cur.at = Date.now();
     if (!(await writeJson(preFor(cls), { ...all, [id]: cur }))) return res.status(502).json({ ok: false, error: "The review did not save." });
     return res.status(200).json({ ok: true, pre: cur, outlines: nextState.outlines || {}, said });
+  }
+
+  // The TA feedback for one team, written now (src/engine/exhibit/taread.js).
+  // It lands in the same file the terminal's push writes, and is his to read,
+  // edit and send like any other: the team sees nothing from this press. His
+  // own edits, notes and calls are in another file and are not touched.
+  if (op === "ta") {
+    if (!instructor) return res.status(401).json({ ok: false, error: "The review is the instructor's." });
+    const id = idOfSlug(body.id);
+    const doc = id ? await readJson(fileFor(cls, id)) : null;
+    if (!doc || doc.__error) return res.status(404).json({ ok: false, error: "There is no project at this address." });
+    if (!doc.handed) return res.status(400).json({ ok: false, error: "This team has not submitted pre-production." });
+    const p = projectOf(doc, cls);
+    const old = ((await fileOr(readsFor(cls))).reads || {})[id];
+    // A transcript of their audio file was made by hand; it stays with the feedback while the file is there.
+    const heard = p.film?.audio && old?.heard?.text ? old.heard : null;
+    const roster = await rosterOf(cls);
+    const people = (doc.makers || []).map(m => roster.find(s => s.email === lower(m))).filter(Boolean);
+    const late = lateNoteOf(await lateFor(cls, people));
+    let out;
+    try { out = await writeRead(cls, p, { late, heard, makers: (doc.makers || []).length, names: people.map(s => String(s.name).split(" ")[0]), ask: askClaude }); }
+    catch (e) { return res.status(502).json({ ok: false, error: e.message }); }
+    const flags = [...out.read.mine.flags,
+      ...(late ? ["Late before: " + late] : []),
+      ...(p.film?.url ? ["The film box holds a link. The TA did not open it. The feedback rests on what they wrote."] : []),
+      ...(p.film?.audio && !heard ? ["They submitted an audio file and it has not been transcribed. A press of the button cannot listen to it."] : [])];
+    const read = { ...out.read, mine: { ...out.read.mine, flags }, ...(heard ? { heard } : {}), ...(late ? { lateNote: late } : {}), at: Date.now(), handed: p.handed, snap: snapOf(p), by: out.model };
+    // Read the file again just before writing, so a press for another team a moment ago is kept.
+    // A file that did not load is never written over: that would drop every other team's feedback.
+    const now = await readJson(readsFor(cls));
+    if (now?.__error) return res.status(502).json({ ok: false, error: `The store said ${now.__error}. Nothing was saved.` });
+    if (!(await writeJson(readsFor(cls), { cls, at: new Date().toISOString(), reads: { ...(now.reads || {}), [id]: read } }))) return res.status(502).json({ ok: false, error: "The TA feedback did not save." });
+    return res.status(200).json({ ok: true, read });
   }
 
   if (op === "note") {

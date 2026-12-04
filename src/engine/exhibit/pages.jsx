@@ -18,7 +18,7 @@ import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
 import Guide from "./guide.jsx";
 import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
-import { loadOne, loadGallery, sendNote, setState } from "./client.js";
+import { loadOne, loadGallery, sendNote, setState, runTa } from "./client.js";
 import { getSession } from "../session.js";
 import { Shell, pickedStudent, pickStudent } from "../audiostory/control.jsx";
 import ReviewFrame, { teamName, shortName, lateLevel, usePerformance } from "../ReviewFrame.jsx";
@@ -183,6 +183,21 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [photos] = usePhotos(config.storageKey);
   const standing = usePerformance(config);
+  // Andrew, 2026-12-03, evening: "rerun the review of all the ... projects that
+  // have not been approved, but have been submitted ... can you add a button
+  // for that on the page?" One team at a time, so a press never writes two
+  // teams' feedback into the file at once. `ta` is the line under the button.
+  const [ta, setTa] = useState(null);
+  const runAll = async (list) => {
+    const bad = [];
+    for (let i = 0; i < list.length; i++) {
+      setTa({ busy: true, say: `Writing TA feedback, ${i + 1} of ${list.length}: ${teamName(list[i].names)}. About a minute a team. Keep this page open.` });
+      try { await runTa(config.id, list[i].id); } catch (e) { bad.push(teamName(list[i].names) + " (" + e.message + ")"); }
+    }
+    await load();
+    const n = list.length - bad.length;
+    setTa({ say: (n === 1 ? "TA feedback is written for 1 team." : `TA feedback is written for ${n} teams.`) + " Nothing was sent to them." + (bad.length ? " Not written: " + bad.join("; ") + "." : "") });
+  };
   if (err) return <Shell config={config}><p className="pt-sub">{err}</p></Shell>;
   if (!got) return null;
   const reads = got.reads || {}, pre = got.pre || {};
@@ -239,6 +254,10 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
       {got.released ? <Btn kind="plain" onClick={() => release(false)}>Take back the release</Btn> : <Btn onClick={() => release(true)}>Release to the public gallery</Btn>}
       <Chip href={`/${config.id}/exhibits`}>The gallery</Chip><Chip href={`/${config.id}/exhibits/sample`}>The sample</Chip><Chip href={`/${config.id}/exhibits/blocks`}>What each block does</Chip><Chip href={base + "?control"}>How the builder works</Chip>
       <Chip on={showWho} onClick={() => setShowWho(x => !x)}>Who did what</Chip>
+    </div>
+    <div className="pt-acts">
+      <Btn kind="plain" disabled={!waitingOn || !!ta?.busy} onClick={() => runAll(cards.filter(c => rank(c) === 0))}>{waitingOn === 1 ? "Write TA feedback for the 1 team waiting" : `Write TA feedback for the ${waitingOn} teams waiting`}</Btn>
+      <span className="rf-said" role="status">{ta?.say || ""}</span>
     </div>
     {/* Andrew, 2026-12-03: "give me their avatars at eachs tep". Every face under the step its team is at; a press opens the team. */}
     <style>{STEP_CSS}</style>
@@ -305,7 +324,8 @@ const RULES = [
     "COMM 3 is checked on its pages, the tie to social justice, the four parts of a frame (define the problem, diagnose the cause, make a moral judgment, suggest a remedy), the interview, and the student's own part. COMM 118 is checked on its pages, the concepts from class, three concepts named, the definitions, what makes the project unique, and the interview.",
     "Nothing on pre-production asks for a moral judgment. A team that made one gets a checkmark. A team that did not gets a reminder in place of a mark.",
     "Sources get one of three lines, picked on the review. An exhibit with fewer than four pages gets a reminder on its Pages tile.",
-    "Things to work on starts as Claude's draft and is the instructor's to edit. The note is his alone.",
+    "Things to work on starts as the TA's draft and is the instructor's to edit. The note is his alone.",
+    "Write TA feedback for the teams waiting, on Class summary, writes the TA feedback now for every team that has submitted and is not approved, one team at a time, about a minute a team. A team's own page has Write the TA feedback again for that team alone. The feedback is written by the same rules as before and every quoted line is tested against the team's own words before it is saved. A press replaces the TA's earlier feedback for that team. It sends nothing to the team, and the instructor's notes, calls and his own edit of the things to work on are kept. A press cannot listen to an audio file or open a film link; the feedback says so when there is one.",
     "A team sees nothing until Send feedback or Approve is pressed. Send feedback shows the team its card and leaves the team on pre-production. Approve shows the card, opens the rest of the builder for that team, and writes and releases the grade for the Final pre-production document: Complete, Late but complete when the first submit came after the deadline, or Not quite when that is picked.",
     "If other cards on that grade board are sorted and not yet released, Approve puts the team's card on the board and releases nothing, and says so.",
     "The card sits at the top of the builder on every step, with a Hide button. The TA feedback written for the instructor and the reasons for the marks are never on the card.",

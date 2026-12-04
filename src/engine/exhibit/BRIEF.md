@@ -532,3 +532,19 @@ Claude's memory, `final-pre-review`); the ones that set a rule are quoted in
   grade. Seen as pictures on the demo page (`v=review&cls=comm3&pre=1&sent=1`,
   `v=builder&pre=1&stage=outline`). A solo student whose builder is already
   open sees a changed card on the next load, not live.
+- **The evening batch and the button (3 December, evening).** His ask:
+  "rerun the review of all the comm 3 and comm 118 projects that have not been
+  approved, but have been submitted. and while you're at it, can you add a
+  button for that on the page?" Ten teams had submitted with no TA feedback
+  (eight in COMM 3, two in COMM 118); Claude wrote those by hand by the
+  afternoon's rules in REVIEWS.md (`private/final-pre-review/batch2.mjs`) and
+  pushed them. The button is `op: "ta"` on `/api/exhibit` and
+  `exhibit/taread.js`: one team a press, written by the model the server
+  calls, tested, then saved into `_read.json` with `by` naming the model. Class
+  summary runs it for every team waiting, one after another; a team's page
+  runs it for that team. `_pre.json` is never touched, so his edit of the
+  things to work on still leads over a new draft. Tried from a laptop on three
+  teams (`private/final-pre-review/try-ta.mjs`, which writes nothing): about
+  40 to 50 seconds a team. `fetch-state.mjs` and `show.mjs` in the same folder
+  bring the bucket's feedback and his calls down and print where each team
+  stands. The wording of the two presses and their status lines is Claude's.

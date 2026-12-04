@@ -133,6 +133,25 @@ A press on a drawer line scrolls there smoothly.
   in and each press pressed.
 - Nothing reaches a student until he presses the button.
 
+## The button that writes TA feedback
+
+Andrew, 2026-12-03, evening: "rerun the review of all the comm 3 and comm 118
+projects that have not been approved, but have been submitted. and while
+you're at it, can you add a button for that on the page?" On the final
+pre-production review, Class summary has "Write TA feedback for the teams
+waiting" and each team's page has "Write the TA feedback again". The press
+goes to `/api/exhibit` (`op: "ta"`), which runs `exhibit/taread.js`: the rules
+above as a prompt, his stock lines word for word, the late history worked out
+from submission times, and the push script's tests (every quote in the team's
+words, exactly three things to work on, each starting with a stock line)
+before anything is saved. A failed test is sent back to the model twice, then
+the press says what was wrong and saves nothing.
+
+When a rule on this page changes, change it in `taread.js` too (`STOCK`,
+`CHECK_SAY` and the system prompt in `promptFor`), or the button keeps writing
+by the old rule. A press cannot listen to an audio file or open a link; a
+film's audio is still transcribed by hand in a terminal session.
+
 ## Still on the old layout
 
 Grade Flow in Grades is next, by his order. Then the audio pre-production

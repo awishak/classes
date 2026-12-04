@@ -18,7 +18,7 @@ import { Avatar } from "../Face.jsx";
 import { Btn, Chip } from "../portal/bits.jsx";
 import { asksOf, PART_SAY, OUTLINE_DUE } from "./model.js";
 import { checksOf, PRE_GROUPS, SOURCE_LINES, SOURCE_SAY, PRE_GRADES, MORAL_REMINDER, feedbackOf, okOf, workOf } from "./premodel.js";
-import { savePre } from "./client.js";
+import { savePre, runTa } from "./client.js";
 import { StudentLink } from "../StudentPage.jsx";
 import { Part, Fact, Pill, Clock, Standing, Said, lateLevel, shortName } from "../ReviewFrame.jsx";
 import { lateText } from "../lateness.js";
@@ -230,6 +230,15 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
   const flush = () => { clearTimeout(timer.current); const w = waiting.current; waiting.current = {}; return w; };
   const call = (k, ok) => { const cur = pre.his?.[k] || {}; const his = { ...cur }; if (cur.ok === ok) delete his.ok; else his.ok = ok; setPre(p => ({ ...p, his: { ...(p.his || {}), [k]: his } })); send({ ...flush(), his: { [k]: his } }); };
   const sayOf = (k, text) => { const his = { ...(pre.his?.[k] || {}), say: text }; setPre(p => ({ ...p, his: { ...(p.his || {}), [k]: his } })); later({ his: { [k]: his } }); };
+  // The TA feedback for this one team, written again now. His own edit of the
+  // things to work on is in another file and still leads; the line says so.
+  const [taSay, setTaSay] = useState("");
+  const again = async () => {
+    setBusy(true); setTaSay("Writing the TA feedback. About a minute. Keep this page open.");
+    try { await runTa(config.id, c.id); setTaSay("TA feedback written. Nothing was sent to them." + (typeof pre.work === "string" ? " Your own edit of the things to work on is kept." : "")); onDone && onDone(); }
+    catch (e) { setTaSay(e.message); }
+    setBusy(false);
+  };
   const names = c.names || [];
   const changed = changedSince(c, read);
   const src = pre.src || read?.sources || "none";
@@ -302,7 +311,7 @@ export function PreRead({ config, c, read, pre: saved, photos = {}, approved, on
           </div>
         </div>
         {words ? <Said title={words.title + ", in their words"} blocks={words.blocks} quote={words.quote} onClose={() => setWords(null)} /> : null}
-        <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the things to work on"}</Chip><Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip></div>
+        <div className="pt-chips"><Chip on={edit} onClick={() => setEdit(x => !x)}>{edit ? "Done editing" : "Edit the things to work on"}</Chip><Chip on={show} onClick={() => setShow(x => !x)}>See their card</Chip>{c.handed ? <Chip onClick={busy ? undefined : again}>{read ? "Write the TA feedback again" : "Write the TA feedback"}</Chip> : null}<span className="rf-said" role="status">{taSay}</span></div>
         {edit ? <textarea aria-label="Things to work on" className="apr-note pt-focus" rows={8} value={workOf(read, pre)} onChange={e => { const v = e.target.value; setPre(p => ({ ...p, work: v })); later({ work: v }); }} /> : null}
         {show ? <PreCard fb={fb} headline={c.headline} fixed /> : null}
         {read ? (
