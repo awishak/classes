@@ -205,7 +205,13 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   // submitted and waiting on him first, oldest first, then the approved, then
   // everyone who has not submitted, by name.
   const rank = (c) => (got.outlines?.[c.id] ? 1 : c.handed ? 0 : 2);
-  const cards = [...got.cards].filter(c => !c.staff).sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.handed || 0) - (b.handed || 0) : String(a.names?.[0] || "").localeCompare(String(b.names?.[0] || ""))));
+  // Andrew, 2026-12-04: "scarlett and hannah are a team". Each had started a
+  // project alone before pairing up, and the empty one showed her by herself.
+  // A project nobody submitted, with no headline, whose students are all on a
+  // submitted project, is that leftover: left off the review, deleted nowhere.
+  const onSubmitted = new Set(got.cards.filter(c => !c.staff && c.handed).flatMap(c => c.makers || []));
+  const leftover = (c) => !c.handed && !String(c.headline || "").trim() && (c.makers || []).length > 0 && (c.makers || []).every(m => onSubmitted.has(m));
+  const cards = [...got.cards].filter(c => !c.staff && !leftover(c)).sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.handed || 0) - (b.handed || 0) : String(a.names?.[0] || "").localeCompare(String(b.names?.[0] || ""))));
   const waitingOn = cards.filter(c => rank(c) === 0).length, approvedN = cards.filter(c => rank(c) === 1).length;
   const started = new Set(cards.flatMap(c => c.makers || []));
   const notStarted = roster.filter(s => s.email && !started.has(String(s.email).toLowerCase())).map(s => s.name);

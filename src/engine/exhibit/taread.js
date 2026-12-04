@@ -132,13 +132,15 @@ EVERY QUOTE IS THEIR WORDS. Each "quote", every entry of "topFrom", "workFrom", 
 
 "top": one sentence of at most thirty words, said to the team, about what is working, specific to what they wrote. Encouraging and plain. It is not a thing to work on. Do not praise a project for being personal; say they have insight. "topFrom": one or two phrases of theirs it rests on.
 
-"work": EXACTLY three things to work on, in his words. Each is a stock line below, copied word for word, then one plain sentence saying what the team has so far, starting "So far you". Nothing else. You never tell a student where to put something, whom to add, or what would be better. You are not in charge; he is.
+"work": EXACTLY three things to work on, in his words. Each is a stock line below, copied word for word, then one plain sentence saying what the team has so far, starting "So far you", then his encouraging words where the rules below give them. Nothing else. You never tell a student where to put something, whom to add, or what would be better. You are not in charge; he is.
 Which three, in this order:
 1. A check that is not met gets its stock line. Unmet checks come first. "Root for or against" is never first: any other gap goes ahead of it.
 2. Fill to three with Sources, Complexity, or (only when the interview check is met) the shorter Interviews line. Never the same thing twice.
 3. ${late ? "A student on this team has been late twice or more this term, so the Planning ahead line is the third thing. It stands alone, with no \"So far\" sentence." : "Do not use the Planning ahead line for this team."}
 The Complexity line is about perspectives and what is right and wrong, not about people. After it, one sentence names the sides already in their work ("So far you have A and B."), then the words "Something to think about." and stop.
-For Sources with nothing named, the sentence after the stock line is "None are named yet."
+BE ENCOURAGING. This is pre-production. The sentence after a stock line says what the team has and never what is missing: never "without a source", "none are named yet", "with no person or date named", "not yet". When they have nothing for that line, the stock line stands alone with no sentence after it.
+For Sources when they name or mention sources: say what they have ("So far you cite A and B."), then exactly: "These are good, and let's add many more." (For a single source: "This is good, and let's add many more.") For Sources with nothing named, the stock line stands alone.
+For the full Interviews line (the interview check is not met): say what they plan ("So far you plan to interview friends."), then exactly: "This can be a good idea. Make sure to secure your interviews early and spend some time thinking about how you'll do them, especially if they will be on camera." If they plan published quotes or have named nobody at all, leave out "This can be a good idea." and keep the sentence that starts "Make sure to secure".
 A Pages line is used only for an exhibit with fewer than four pages: "So far you have three."
 The stock lines:
 ${Object.entries(STOCK).map(([k, v]) => `- (${k}) ${v}`).join("\n")}
@@ -147,12 +149,13 @@ ${Object.entries(STOCK).map(([k, v]) => `- (${k}) ${v}`).join("\n")}
 "mine": for Dr. Ishak's eyes only, written to him: say "you" for him, never "he" or his name, and "the TA" for yourself, never "I". "good" is two to four plain sentences: how strong the plan is, what is strongest, where the gap is. "from" is one or two phrases of theirs it rests on. "flags" is a list of things he should know that are not feedback: the topic changed from the one on the sheet; an answer asks him a question; notes to themselves left in the work; only one partner answered; the plan names a different format from the one picked; answers that read as AI-written (even, general sentences and lists of four to six things), said plainly with what makes you think so. At most three flags, a sentence or two each, and only what he would want to know before sending. Do not second-guess your own marks here. An empty list when there is nothing.
 
 HOW TO WRITE. Plain, direct sentences. No em dashes, no semicolons in what students read, no exclamation marks, no emoji. Never write "Claude" or "AI feedback"; this is TA feedback. For sources never say "academic ones". Say "additional voices" or "additional interviews", never "one more voice would round it out". Be generous: this is a first plan.
+Never write the word "real" or "really" anywhere ("real insight", "a real idea", "a real person"); the Complexity stock line is the one place those words stay. Never close a clause or a sentence on the word "it": name the thing ("the Milwaukee example makes that idea concrete", never "grounds it").
 
 AN EXAMPLE of "top" and "work" for an invented team whose interview is not decided and who name no sources:
 "top": "This is a clear plan, and your count of the postings is original reporting."
 "work": [
-  "Interviews: Who are you interviewing, and when, and why? Additional interviews will add dynamism. So far you say you might interview a friend.",
-  "Sources: Projects that have numerous and varied sources seem more credible. More high quality sources will make it that much stronger. None are named yet.",
+  "Interviews: Who are you interviewing, and when, and why? Additional interviews will add dynamism. So far you say you might interview a friend. This can be a good idea. Make sure to secure your interviews early and spend some time thinking about how you'll do them, especially if they will be on camera.",
+  "Sources: Projects that have numerous and varied sources seem more credible. More high quality sources will make it that much stronger.",
   "Complexity: Stories are interesting when they are complex, with more than one perspective and real questions about what's right and what's wrong. So far you have the student who cannot afford to work for free and the small firm that saves money by not paying. Something to think about."
 ]`;
   const lines = [
@@ -201,6 +204,15 @@ export function problemsOf(cls, p, r, { heard = null, late = "" } = {}) {
   }
   if (typeof r.top !== "string" || !r.top.trim()) out.push("top is missing.");
   if (/claude/i.test([r.top, ...(Array.isArray(r.work) ? r.work : [])].join(" "))) out.push("Nothing a student reads says Claude.");
+  // His words, 2026-12-04: never "real", no clause closing on "it", and nothing that says what is missing.
+  const stockless = (t) => Object.values(STOCK).reduce((s, line) => s.split(line).join(""), String(t || ""));
+  const reads = [["top", r.top], ...(Array.isArray(r.work) ? r.work.map((w, i) => ["work[" + i + "]", stockless(w)]) : [])];
+  const mine = [["mine.good", r.mine?.good], ...[].concat(r.mine?.flags || []).map((f, i) => ["mine.flags[" + i + "]", f])];
+  for (const [say, t] of [...reads, ...mine]) if (/\breal(ly)?\b|(^|[.!?:]\s+)Real(ly)?\s+[a-z]/.test(String(t || "").replace(/"[^"]*"/g, ""))) out.push(`${say} uses the word "real". Never use that word; say it another way.`);
+  for (const [say, t] of reads) {
+    if (/\bit[,.;:!?]|\bit\s*$/i.test(String(t || ""))) out.push(`${say} closes a clause on "it". Name the thing.`);
+    if (/without (a|naming|saying)|not (yet )?named|none are named|no (specific )?(person|date|source)|have not named/i.test(String(t || ""))) out.push(`${say} says what is missing. Say only what they have, and be encouraging.`);
+  }
   return out;
 }
 

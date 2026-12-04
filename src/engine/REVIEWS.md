@@ -98,6 +98,21 @@ A press on a drawer line scrolls there smoothly.
   community college student."). Nothing else. The TA does not tell a student
   where to put something, whom to add, or what would be better: "how do you
   know that? ... you are not in charge."
+- **Be encouraging. It is pre-production** (his words, 2026-12-04: "that
+  seems negative and not at all encouraging! you have to be encouraging").
+  The sentence after a stock line says what the team has and never what is
+  missing: no "without a source", no "none are named yet", no "with no
+  person or date named". When nothing is there, the stock line stands alone.
+  - **Sources they have:** name them, then "These are good, and let's add
+    many more."
+  - **Interviews not settled:** say what they plan, then "This can be a good
+    idea. Make sure to secure your interviews early and spend some time
+    thinking about how you'll do them, especially if they will be on camera."
+- **Never the word "real"** ("real insight", "a real idea", "a real person"):
+  his word of 2026-12-04, "don't ever use 'real' again". His own Complexity
+  line keeps its words. **No clause closes on a vague "it"** (his rule in
+  `~/.claude/VOICE.md`): name the thing. Both hold for what students read and
+  for what is written to him.
 - **His wording for the stock lines.** "Additional voices", never "one more
   voice would round it out". For sources, never "academic ones": "more high
   quality sources will make it that much stronger."

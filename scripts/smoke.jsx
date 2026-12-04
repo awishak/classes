@@ -298,7 +298,7 @@ let failedEarly = 0;
   const ta = await import("../src/engine/exhibit/taread.js");
   const p = ta.projectOf({ id: "aaaaaaaaaa", way: "film", handed: 1, headline: "A headline", summary: "Rents rose and wages did not.", q_problem: "Rents rose faster than wages.", q_who: "My landlord, on Friday, because she sets the rent.", part: "I have lived in four of these buildings.", pages: [{ name: "Start here", plan: "" }] }, "comm3");
   const good = { checks: Object.fromEntries(ta.checksFor("comm3", p).map(c => [c.k, { ok: true, quote: c.k === "problem" ? "Rents rose faster than wages." : "", why: "" }])), sources: "none", sourcesWhy: "None named.", top: "A clear plan.", topFrom: ["Rents rose"],
-    work: [ta.STOCK.sources + " None are named yet.", ta.STOCK.complex + " So far you have tenants and a landlord. Something to think about.", ta.STOCK.more + " So far you have your landlord."], workFrom: [[], [], ["My landlord, on Friday"]], hl: ["wages did not"], mine: { good: "Fine.", flags: [], from: [] } };
+    work: [ta.STOCK.sources, ta.STOCK.complex + " So far you have tenants and a landlord. Something to think about.", ta.STOCK.more + " So far you have your landlord."], workFrom: [[], [], ["My landlord, on Friday"]], hl: ["wages did not"], mine: { good: "Fine.", flags: [], from: [] } };
   const say = (m) => { console.error("  FAIL  TA feedback button: " + m); failedEarly++; };
   if (ta.checksFor("comm3", p).some(c => c.k === "pages")) say("a film is checked on its pages");
   if (ta.problemsOf("comm3", p, good).length) say("a sound read does not pass: " + ta.problemsOf("comm3", p, good).join(" | "));
@@ -307,6 +307,11 @@ let failedEarly = 0;
   if (!ta.problemsOf("comm3", p, { ...good, work: [good.work[0], good.work[1], ta.STOCK.plan] }).length) say("the planning line passes for a team that has not been late");
   if (ta.problemsOf("comm3", p, { ...good, work: [good.work[0], good.work[1], ta.STOCK.plan] }, { late: "Ann was late on A (1 day), B (2 days)." }).length) say("the planning line fails for a team that has been late");
   if (!ta.problemsOf("comm3", p, { ...good, hl: ["wages didn't"] }).length) say("a marked phrase that is not in the summary passes");
+  // His words, 2026-12-04: never "real", no clause closing on "it", nothing that says what is missing.
+  if (!ta.problemsOf("comm3", p, { ...good, top: "You have real insight into rent." }).length) say("the word real passes in what a team reads");
+  if (!ta.problemsOf("comm3", p, { ...good, top: "The rent example grounds it." }).length) say("a line that closes on it passes");
+  if (!ta.problemsOf("comm3", p, { ...good, work: [ta.STOCK.sources + " None are named yet.", good.work[1], good.work[2]] }).length) say("a line that says what is missing passes");
+  if (ta.problemsOf("comm3", p, { ...good, work: [ta.STOCK.sources + " So far you cite the census. This is good, and let's add many more.", good.work[1], good.work[2]] }).length) say("his encouraging sources line does not pass");
   if (ta.tidyRead("comm3", p, { ...good, extra: 1 }).extra) say("a key nobody asked for is saved");
   const rows = ta.lateRows({ assignments: [{ id: "a1", title: "One", due: "Oct 5", dueTime: "11:59 PM" }, { id: "a2", title: "Two", due: "Nov 9", dueTime: "11:59 PM" }] }, { assignmentLog: { a1: { "Ann A": [{ type: "submission", ts: Date.parse("2026-10-06T07:30:00Z") }] }, a2: { "Ann A": [{ type: "submission", ts: Date.parse("2026-11-10T07:30:00Z") }] } } }, {}, { name: "Ann A", email: "ann@x.edu" });
   if (rows.length !== 1 || rows[0].title !== "One") say("lateness is not worked out in Pacific time, daylight and standard: " + JSON.stringify(rows));
