@@ -44,6 +44,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
+import { memo, forget } from "./_cache.js";
 import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, OUTLINE_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
 import { PRE_AID, PRE_GRADES, feedbackOf, gradeFor, snapOf } from "../src/engine/exhibit/premodel.js";
 import { projectOf, writeRead, lateRows, lateNoteOf, sheetKeyOf } from "../src/engine/exhibit/taread.js";
@@ -70,9 +71,12 @@ async function readJson(object) {
 }
 async function writeJson(object, value) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${object}`, { method: "POST", headers: { ...serviceHeaders(), "x-upsert": "true", "cache-control": "no-store" }, body: JSON.stringify(value) });
+  // What this instance kept of the file is out of date now.
+  forget("file:" + object); if (object.endsWith("/_state.json")) forget("state:");
   return r.ok;
 }
-async function rosterOf(cls) {
+const rosterOf = (cls) => memo("roster:" + cls, 60 * 1000, () => rosterNow(cls));
+async function rosterNow(cls) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.${encodeURIComponent(CLASSES[cls] + "-plan")}&select=data`, { headers: serviceHeaders() });
   const plan = r.ok ? await r.json().catch(() => null) : null;
   const slug = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -82,8 +86,8 @@ async function rosterOf(cls) {
 }
 // Who this student makes the project with: their pair off the decisions file, or themselves.
 // `out` is whether he has released the decisions; `file` is the decisions.
-async function teamOf(cls, email) {
-  const got = await readJson(`${cls}-final-prefs.json`);
+async function teamOf(cls, email, fresh = false) {
+  const got = fresh ? await readJson(`${cls}-final-prefs.json`) : await memo("prefs:" + cls, 30 * 1000, () => readJson(`${cls}-final-prefs.json`));
   const file = got && !got.__error ? got : {};
   const pair = (Array.isArray(file.pairs) ? file.pairs : []).find(p => Array.isArray(p) && p.map(lower).includes(email));
   return { makers: (pair ? pair.map(lower) : [email]).sort(), out: file.released === true, file };
@@ -96,7 +100,8 @@ const SLOTS = ["a", "b", "c"];
 // page should also have students descriptions and stuff right? all their info
 // they put in."
 const TOPIC_PARTS = ["why", "angle", "justice", "worth", "audience", "concepts", "ask"];
-async function topicLines(cls, email) {
+const topicLines = (cls, email) => memo("topics:" + cls + ":" + email, 5 * 60 * 1000, () => topicLinesNow(cls, email));
+async function topicLinesNow(cls, email) {
   const s = await fetch(SUPABASE_URL + `/rest/v1/worksheet_sheets?select=id&worksheet_key=eq.final-prefs&group_key=eq.${cls}&viewer_id=eq.${encodeURIComponent(email)}`, { headers: serviceHeaders() });
   const [sheet] = s.ok ? await s.json().catch(() => []) : [];
   if (!sheet) return {};
@@ -217,6 +222,10 @@ async function lateFor(cls, people) {
 }
 const idFor = (cls, makers) => createHash("sha256").update(cls + "\n" + makers.join("\n")).digest("hex").slice(0, 10);
 const stateOf = async (cls) => { const s = await readJson(stateFor(cls)); return s && !s.__error ? s : {}; };
+// A student's page reads these every few seconds. Ten seconds old is fine for
+// them; he always reads them fresh.
+const stateKept = (cls) => memo("state:" + cls, 10 * 1000, () => stateOf(cls));
+const fileKept = (object) => memo("file:" + object, 10 * 1000, () => fileOr(object));
 // Andrew, 2026-12-02, on changing between exhibit, film and own HTML: "allow
 // them to change on their own, don't get rid of their old material. but have
 // them give a reason for changing." The reason is asked once pre-production
@@ -248,7 +257,7 @@ export default async function handler(req, res) {
   const body = req.method === "POST" ? readBody(req) || {} : {};
   const email = lower(await callerEmail(req));
   const instructor = isInstructorEmail(email) || (await callerAllowed(req, { pin: body.pin || q.pin }));
-  const state = await stateOf(cls);
+  const state = instructor ? await stateOf(cls) : await stateKept(cls);
   const released = state.released === true;
 
   // ── reading ──
@@ -268,7 +277,7 @@ export default async function handler(req, res) {
       // The instructor can build a project of his own to try the builder; the file is marked and never reaches the gallery.
       const staff = instructor && as === email && !roster.some(s => s.email === as);
       if (!staff && !roster.some(s => s.email === as)) return res.status(403).json({ ok: false, error: "Not on the roster for this class." });
-      const team = staff ? { makers: [as], out: true, file: {} } : await teamOf(cls, as);
+      const team = staff ? { makers: [as], out: true, file: {} } : await teamOf(cls, as, instructor);
       // Nothing for a student until the teams and topics are released. He can always look.
       if (!team.out && !instructor && !PRACTICE.includes(cls)) return res.status(200).json({ ok: true, waiting: true });
       const makers = team.makers;
@@ -290,8 +299,9 @@ export default async function handler(req, res) {
       // His own project opens the whole builder in every class, so he can show it. Andrew, 2026-12-04.
       const full = staff || state.outlines?.[id] === true;
       // The feedback on pre-production, once he has sent it to this team or approved them.
-      const mine = (await fileOr(preFor(cls)))[id];
-      const feedback = mine?.sent ? feedbackOf(cls, ((await fileOr(readsFor(cls))).reads || {})[id], mine, { approved: full, pages: doc.way === "exhibit" ? (doc.pages || []).filter(p => p && !p.gone && String(p.name || "").trim()).length : null }) : null;
+      const some = instructor ? fileOr : fileKept;
+      const mine = (await some(preFor(cls)))[id];
+      const feedback = mine?.sent ? feedbackOf(cls, ((await some(readsFor(cls))).reads || {})[id], mine, { approved: full, pages: doc.way === "exhibit" ? (doc.pages || []).filter(p => p && !p.gone && String(p.name || "").trim()).length : null }) : null;
       return res.status(200).json({ ok: true, doc, locked: lockOf(state, id), due: FINAL_DUE, released, me: as, topics, full, feedback });
     }
     const id = idOfSlug(q.id);
@@ -445,7 +455,7 @@ export default async function handler(req, res) {
   const as = instructor && body.as ? lower(body.as) : email;
   const staff = instructor && as === email && !roster.some(s => s.email === as);
   if (!staff && !roster.some(s => s.email === as)) return res.status(403).json({ ok: false, error: "Not on the roster for this class." });
-  const team = staff ? { makers: [as], out: true } : await teamOf(cls, as);
+  const team = staff ? { makers: [as], out: true } : await teamOf(cls, as, instructor);
   if (!team.out && !instructor && !PRACTICE.includes(cls)) return res.status(403).json({ ok: false, error: "The final project is not open yet." });
   const makers = team.makers;
   const id = idFor(cls, makers);

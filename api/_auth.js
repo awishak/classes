@@ -25,6 +25,7 @@ export function pinMatches(pin) {
 // now, so a route that used to want the PIN takes either.
 import { SUPABASE_URL, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
+import { memo, forget } from "./_cache.js";
 
 export async function callerAllowed(req, body) {
   if (pinMatches(body?.pin)) return true;
@@ -38,11 +39,19 @@ export async function callerEmail(req) {
   const auth = req.headers?.authorization || req.headers?.Authorization || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return "";
+  // A token that checked out is good for five minutes here, so a page that
+  // asks every few seconds does not ask Supabase auth every time. A token that
+  // failed is never kept.
+  const key = "who:" + token;
   try {
-    const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { ...serviceHeaders(), Authorization: "Bearer " + token } });
-    if (!r.ok) return "";
-    const user = await r.json();
-    return String(user?.email || "").trim().toLowerCase();
+    const email = await memo(key, 5 * 60 * 1000, async () => {
+      const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { ...serviceHeaders(), Authorization: "Bearer " + token } });
+      if (!r.ok) return "";
+      const user = await r.json();
+      return String(user?.email || "").trim().toLowerCase();
+    });
+    if (!email) forget(key);
+    return email;
   } catch { return ""; }
 }
 

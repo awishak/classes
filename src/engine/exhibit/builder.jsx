@@ -534,7 +534,7 @@ function Builder({ classId, viewer, as }) {
   // A partner's work comes in while this side is idle.
   useEffect(() => {
     if (!doc || ((doc.makers || []).length < 2 && full) || locked) return;
-    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; setFeedback(f => (JSON.stringify(f) === JSON.stringify(out.feedback || null) ? f : out.feedback || null)); if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 3000);
+    const t = setInterval(() => { if (document.hidden || dirty.current || busy.current) return; loadMine(classId, as).then(out => { if (out.waiting) return; setFeedback(f => (JSON.stringify(f) === JSON.stringify(out.feedback || null) ? f : out.feedback || null)); if (out.full !== false && !full) { setFull(true); toast("The rest of the builder is open"); } if (!dirty.current && out.doc.rev !== docRef.current?.rev) { setDoc(d => ({ ...mergeDocs(out.doc, d), rev: out.doc.rev })); toast("Your partner's changes came in"); } setLocked(out.locked); }).catch(() => {}); }, 10000);
     return () => clearInterval(t);
   }, [classId, as, doc?.id, locked, full]);   // eslint-disable-line react-hooks/exhaustive-deps
 
