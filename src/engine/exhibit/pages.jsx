@@ -13,7 +13,7 @@
 //   - A film gets "a page in our design": the player, then headline, summary,
 //     makers and sources.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
 import Guide from "./guide.jsx";
@@ -189,16 +189,19 @@ const PROG_CSS = `
 .xpg thead button{font:inherit;color:inherit;background:transparent;border:0;border-radius:10px;min-height:44px;padding:0 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .xpg thead button:hover{background:var(--surface-page,#f6f4f1)}
 .xpg thead span.xpg-h{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
-.xpg tbody tr+tr td{border-top:1px solid var(--line-soft,#ddd)}
-.xpg-team{display:flex;align-items:center;gap:10px;font-weight:700;min-width:190px}
+.xpg tbody tr.xpg-top+tr.xpg-top td,.xpg tbody tr.xpg-sub+tr.xpg-top td{border-top:1px solid var(--line-soft,#ddd)}
+.xpg tbody tr.xpg-has td{padding-bottom:6px}
+.xpg tbody tr.xpg-sub td{padding-top:0;padding-bottom:14px}
+.xpg-links{display:flex;flex-wrap:nowrap;gap:6px}
+.xpg-team{display:flex;align-items:center;gap:10px;font-weight:700;min-width:170px}
 .xpg-faces{display:inline-flex;flex:none}
 .xpg-faces>*+*{margin-left:-10px}
 .xpg-num{display:flex;align-items:center;gap:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.xpg-bar{display:block;flex:none;width:110px;height:14px;border-radius:4px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);overflow:hidden}
+.xpg-bar{display:block;flex:none;width:90px;height:14px;border-radius:4px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);overflow:hidden}
 .xpg-bar>span{display:block;height:100%;border-radius:4px;background:var(--text-primary,#111)}
 .xpg-bar.all>span{background:var(--pt-done-ink,#166534)}
 .xpg-pills{display:flex;flex-wrap:wrap;gap:6px}
-.xpg-num+.xpg-pills,.xpg-when+.xpg-pills{margin-top:8px}
+.xpg-when+.xpg-pills{margin-top:8px}
 .xpg-pill{display:inline-block;font-size:15px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);color:var(--text-primary,#111)}
 .xpg-pill.new{background:var(--text-primary,#111);color:var(--surface-card,#fff);box-shadow:none}
 .xpg-when{white-space:nowrap;font-weight:600}
@@ -236,21 +239,23 @@ function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
       </tr></thead>
       <tbody>
         {shown.map(r => { const { c, list, ok } = r, miss = list.filter(l => !l.ok), film = /^https?:\/\//i.test(c.film?.url || "") ? c.film.url : "";
-          return <tr key={c.id}>
+          const open = !!opened?.[c.id], more = miss.length > 0 || !open;
+          return <Fragment key={c.id}><tr className={"xpg-top" + (more ? " xpg-has" : "")}>
             <td><span className="xpg-team"><span className="xpg-faces">{(c.names || []).map(n => <Avatar key={n} profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={40} />)}</span><span>{r.name}</span></span></td>
             <td><span className="xpg-type">{kindOf(c)}</span></td>
             <td>
-              <span className="xpg-num"><span className={"xpg-bar" + (list.length && !miss.length ? " all" : "")}><span style={{ width: Math.round(r.share * 100) + "%" }} /></span>{ok} of {list.length}</span>
-              {(miss.length > 0 || !opened?.[c.id]) && <span className="xpg-pills">
-                {!opened?.[c.id] && <span className="xpg-pill new">Pre-production not approved</span>}
-                {miss.map(l => <span className="xpg-pill" key={l.id}>{l.say}{l.need > 1 ? ` (${l.have} of ${l.need})` : ""}</span>)}
-              </span>}
-            </td>
+              <span className="xpg-num"><span className={"xpg-bar" + (list.length && !miss.length ? " all" : "")}><span style={{ width: Math.round(r.share * 100) + "%" }} /></span>{ok} of {list.length}</span></td>
             <td><span className="xpg-num"><span className="xpg-bar"><span style={{ width: Math.round((r.words / top) * 100) + "%" }} /></span>{r.words.toLocaleString("en-US")}</span></td>
             <td><span className="xpg-pills">{partsOf(r).map(say => <span className="xpg-pill" key={say}>{say}</span>)}</span></td>
             <td><span className="xpg-when">{stamp(c.updated)}</span>{seen && (c.updated || 0) > seen ? <span className="xpg-pills"><span className="xpg-pill new">Changed</span></span> : null}</td>
-            <td><span className="xpg-pills"><Chip href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Chip><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip>{film && <Chip href={film}>Film link</Chip>}<Chip href={`${base}?review&st=${c.id}`}>Pre-production</Chip></span></td>
-          </tr>; })}
+            <td><span className="xpg-links"><Chip href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Chip><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip>{film && <Chip href={film}>Film link</Chip>}<Chip href={`${base}?review&st=${c.id}`}>Pre-production</Chip></span></td>
+          </tr>
+          {/* What the checklist still asks for, under the row so a row stays one line tall. */}
+          {more && <tr className="xpg-sub"><td colSpan={7}><span className="xpg-pills">
+            {!open && <span className="xpg-pill new">Pre-production not approved</span>}
+            {miss.map(l => <span className="xpg-pill" key={l.id}>{l.say}{l.need > 1 ? ` (${l.have} of ${l.need})` : ""}</span>)}
+          </span></td></tr>}
+          </Fragment>; })}
       </tbody>
     </table></div>
     {notStarted.length > 0 && <><Sec name="Not started" />
