@@ -18,7 +18,7 @@ import Reader, { useExhibitFonts } from "./reader.jsx";
 import { SAMPLE } from "./sample.js";
 import Guide from "./guide.jsx";
 import { exhibitHref, FINAL_DUE, OUTLINE_DUE, idOfSlug, asksOf } from "./model.js";
-import { loadOne, loadGallery, sendNote, setState, runTa } from "./client.js";
+import { loadOne, loadGallery, loadCards, sendNote, setState, runTa } from "./client.js";
 import { getSession } from "../session.js";
 import { Shell, pickedStudent, pickStudent } from "../audiostory/control.jsx";
 import ReviewFrame, { teamName, shortName, lateLevel, usePerformance } from "../ReviewFrame.jsx";
@@ -207,7 +207,8 @@ const PROG_CSS = `
 .xpg-bar.mid>span{background:var(--pt-due-ink,#7c3a05)}
 .xpg-bar.all>span{background:var(--pt-done-ink,#166534)}
 .xpg-bar.words>span{background:var(--xpg-accent,var(--text-primary,#111))}
-.xpg-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:330px}
+.xpg-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.xpg-top .xpg-tags{flex-wrap:nowrap}
 .xpg-tag{display:inline-block;font-size:13px;font-weight:700;line-height:1.2;padding:3px 8px;border-radius:8px;white-space:nowrap;background:var(--pt-done,#e3f1e7);color:var(--pt-done-ink,#1b6b3a)}
 .xpg-tag.zero{background:var(--pt-late,#fbe7e4);color:var(--pt-late-ink,#8b2a1f)}
 .xpg-tag.miss{background:var(--pt-due,#fdf1e6);color:var(--pt-due-ink,#7c3a05)}
@@ -216,7 +217,7 @@ const PROG_CSS = `
 .xpg-kind{display:inline-block;font-size:14px;font-weight:700;padding:4px 10px;border-radius:8px;white-space:nowrap;background:var(--pt-dr,#e3ecf7);color:var(--pt-dr-ink,#2c4f80)}
 .xpg-kind.film{background:var(--pt-gc,#fbf0c9);color:var(--pt-gc-ink,#6d5200)}
 .xpg-kind.html{background:var(--pt-ga,#dff2e4);color:var(--pt-ga-ink,#17603a)}
-.xpg-more .xpg-tags{max-width:none;gap:6px}
+.xpg-more .xpg-tags{gap:6px}
 .xpg-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .xpg-pill{display:inline-block;font-size:15px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);color:var(--text-primary,#111);white-space:nowrap}
 .xpg-pill.new{background:var(--text-primary,#111);color:var(--surface-card,#fff);box-shadow:none}
@@ -233,7 +234,6 @@ const PROG_CSS = `
 `;
 const PROG_COLS = [["team", "Team"], ["type", "Type"], ["work", "Work"], ["words", "Words"], ["parts", "Parts"], ["changed", "Last change"]];
 const kindOf = (c) => (c.way === "film" ? "Film" : c.way === "html" ? "Own HTML" : "Exhibit");
-const some = (n, one, many) => n + " " + (n === 1 ? one : many);
 const seenKey = (cls) => "exhibit-progress-seen-" + cls;
 
 function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
@@ -256,13 +256,10 @@ function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
   // Andrew, 2026-12-06: "use color. make smaller notications. for things like
   // pages, blocks sources etc." Each count is a small tag in the row, green
   // when something is there and red at zero.
-  const partsOf = ({ c, t }) => [
-    ...(c.way === "film" ? [["Film link", t.film?.link], ["Transcript", t.film?.text], ["Audio file", t.film?.audio]]
-      : c.way === "html" ? [["HTML file", t.html]]
-      : [[some(t.pages || 0, "page", "pages"), t.pages], [some(t.blocks || 0, "block", "blocks"), t.blocks]]),
-    [some(t.pics || 0, "picture", "pictures"), t.pics], [some(t.audio || 0, "audio clip", "audio clips"), t.audio], [some(t.video || 0, "video", "videos"), t.video],
-    [some(t.sources || 0, "source", "sources"), t.sources],
-  ];
+  const partsOf = ({ c, t }) => (c.way === "film" ? [["Link", t.film?.link], ["Transcript", t.film?.text], ["Audio", t.film?.audio]]
+    : c.way === "html" ? [["File", t.html]]
+    : [[(t.pages || 0) + " Pages", t.pages], [(t.blocks || 0) + " Blocks", t.blocks], [(t.pics || 0) + " Pics", t.pics], [(t.audio || 0) + " Audio", t.audio], [(t.video || 0) + " Video", t.video]])
+    .concat([[(t.sources || 0) + " Sources", t.sources]]);
   return <>
     <style>{PROG_CSS}</style>
     <div className="xpg-wrap" style={{ "--xpg-accent": config.accent }}><table className="xpg">
@@ -305,10 +302,11 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   // One team at a time, picked from the menu and kept in the address, the audio review's way.
   const [who, setWho] = useState(() => (typeof window !== "undefined" ? pickedStudent() : ""));
   const pick = (id) => { setWho(id); pickStudent(id); };
-  const load = () => loadGallery(config.id, true).then(setGot).catch(e => setErr(e.message));
-  useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   // ?progress is the final project as the class builds it (ExhibitProgress), read again every minute while it is open.
+  // It asks for the projects alone, without the TA feedback and the grades the review needs, so the page comes up sooner.
   const progress = useMemo(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("progress"), []);
+  const load = () => (progress ? loadCards(config.id) : loadGallery(config.id, true)).then(setGot).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!progress) return undefined; const t = setInterval(load, 60000); return () => clearInterval(t); }, [config.id, progress]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [photos] = usePhotos(config.storageKey);
   const standing = usePerformance(config);
