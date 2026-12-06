@@ -182,47 +182,64 @@ button.xst-team:hover,.xst-team[aria-pressed="true"]{box-shadow:0 0 0 3px var(--
 // the words, what is in the file, when they last saved, and the ways in.
 // Every heading sorts. The page opens on the teams with the least done.
 const PROG_CSS = `
-.xpg-wrap{overflow-x:auto;border-radius:16px;background:var(--surface-card,#fff);box-shadow:0 0 0 1px var(--line-soft,#ddd)}
-.xpg{width:100%;border-collapse:collapse;font-size:16px;line-height:1.35}
-.xpg th,.xpg td{padding:12px 14px;text-align:left;vertical-align:top;color:var(--text-primary,#111)}
-.xpg thead th{font-size:16px;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-strong,#bbb);padding:6px 6px}
+.xpg-wrap{border-radius:16px;background:var(--surface-card,#fff);box-shadow:0 0 0 1px var(--line-soft,#ddd);overflow:hidden}
+.xpg{width:100%;border-collapse:collapse;font-size:16px;line-height:1.3}
+.xpg th,.xpg td{padding:0 16px;text-align:left;vertical-align:middle;color:var(--text-primary,#111)}
+.xpg thead th{font-size:15px;font-weight:700;white-space:nowrap;padding:6px 8px;background:var(--surface-page,#f6f4f1);box-shadow:inset 0 -1px 0 var(--line-strong,#bbb)}
+.xpg thead th:first-child{padding-left:50px}
 .xpg thead button{font:inherit;color:inherit;background:transparent;border:0;border-radius:10px;min-height:44px;padding:0 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.xpg thead button:hover{background:var(--surface-page,#f6f4f1)}
-.xpg thead span.xpg-h{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
-.xpg tbody tr.xpg-top+tr.xpg-top td,.xpg tbody tr.xpg-sub+tr.xpg-top td{border-top:1px solid var(--line-soft,#ddd)}
-.xpg tbody tr.xpg-has td{padding-bottom:6px}
-.xpg tbody tr.xpg-sub td{padding-top:0;padding-bottom:14px}
-.xpg-links{display:flex;flex-wrap:nowrap;gap:6px}
-.xpg-team{display:flex;align-items:center;gap:10px;font-weight:700;min-width:170px}
+.xpg thead button:hover{background:var(--surface-card,#fff)}
+.xpg thead .xpg-all{float:right;font-weight:600}
+.xpg tr.xpg-top{cursor:pointer}
+.xpg tr.xpg-top td{height:64px;border-top:1px solid var(--line-soft,#ddd)}
+.xpg tbody tr.xpg-top:first-child td{border-top:0}
+.xpg tr.xpg-top:hover td,.xpg tr.xpg-top.on td{background:var(--surface-page,#f6f4f1)}
+.xpg-team{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0;border:0;background:transparent;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer}
+.xpg-caret{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.xpg-top.on .xpg-caret{transform:rotate(90deg)}
 .xpg-faces{display:inline-flex;flex:none}
 .xpg-faces>*+*{margin-left:-10px}
-.xpg-num{display:flex;align-items:center;gap:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.xpg-bar{display:block;flex:none;width:90px;height:14px;border-radius:4px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);overflow:hidden}
-.xpg-bar>span{display:block;height:100%;border-radius:4px;background:var(--text-primary,#111)}
+.xpg-num{display:flex;align-items:center;gap:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xpg-num>b{min-width:52px;font-weight:700}
+.xpg-bar{display:block;flex:none;width:120px;height:10px;border-radius:999px;background:var(--line-soft,#e3ded8);overflow:hidden}
+.xpg-bar>span{display:block;height:100%;border-radius:999px;background:var(--text-primary,#111)}
 .xpg-bar.all>span{background:var(--pt-done-ink,#166534)}
-.xpg-pills{display:flex;flex-wrap:wrap;gap:6px}
-.xpg-when+.xpg-pills{margin-top:8px}
-.xpg-pill{display:inline-block;font-size:15px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);color:var(--text-primary,#111)}
+.xpg-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.xpg-pill{display:inline-block;font-size:15px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);color:var(--text-primary,#111);white-space:nowrap}
 .xpg-pill.new{background:var(--text-primary,#111);color:var(--surface-card,#fff);box-shadow:none}
-.xpg-when{white-space:nowrap;font-weight:600}
-.xpg-type{font-weight:700;white-space:nowrap}
+.xpg-top .xpg-pill{background:var(--surface-card,#fff)}
+.xpg-top .xpg-pill.new{background:var(--text-primary,#111)}
+.xpg-when{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:600}
+.xpg tr.xpg-sub td{padding:4px 16px 20px 50px;background:var(--surface-page,#f6f4f1)}
+.xpg-more{display:grid;grid-template-columns:110px 1fr;gap:12px 16px;align-items:start}
+.xpg-more dt{font-weight:700;min-height:32px;display:flex;align-items:center}
+.xpg-more dd{margin:0}
+.xpg-sub .xpg-pill{background:var(--surface-card,#fff)}
+.xpg-sub .xpg-pill.new{background:var(--text-primary,#111)}
+@media (max-width:900px){.xpg-bar{width:60px}.xpg th,.xpg td{padding:0 10px}.xpg-wrap{overflow-x:auto}}
 `;
-const PROG_COLS = [["team", "Team"], ["type", "Type"], ["work", "Work"], ["words", "Words"], ["parts", "Parts"], ["changed", "Last change"]];
+const PROG_COLS = [["team", "Team"], ["type", "Type"], ["work", "Work"], ["words", "Words"], ["changed", "Last change"]];
 const kindOf = (c) => (c.way === "film" ? "Film" : c.way === "html" ? "Own HTML" : "Exhibit");
 const some = (n, one, many) => n + " " + (n === 1 ? one : many);
 const seenKey = (cls) => "exhibit-progress-seen-" + cls;
 
 function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
   const [sort, setSort] = useState({ col: "work", dir: 1 });
+  // Andrew, 2026-12-06, of the first table, every pill in every row: "ugly need
+  // to make a better table, maybe with clickable expanders". A row is one line;
+  // a press opens what is still missing, the parts and the links under it.
+  const [openIds, setOpenIds] = useState(() => new Set());
+  const toggle = (id) => setOpenIds(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // The teams that saved since he last opened this page get a mark. The last visit is kept in this browser.
   const [seen] = useState(() => { try { return Number(localStorage.getItem(seenKey(config.id))) || 0; } catch { return 0; } });
   useEffect(() => { try { localStorage.setItem(seenKey(config.id), String(Date.now())); } catch { /* a convenience */ } }, [config.id]);
   const rows = cards.map(c => { const list = c.list || [], ok = list.filter(l => l.ok).length, t = c.tally || {};
     return { c, t, list, ok, share: list.length ? ok / list.length : 0, words: (c.words || 0) + (t.filmWords || 0), name: (c.names || []).join(" and ") }; });
   const top = Math.max(1, ...rows.map(r => r.words));
-  const by = { team: r => r.name.toLowerCase(), type: r => kindOf(r.c), work: r => r.share, words: r => r.words, parts: r => (r.t.blocks || 0) + (r.t.pics || 0) + (r.t.audio || 0) + (r.t.video || 0) + (r.t.sources || 0), changed: r => r.c.updated || 0 };
+  const by = { team: r => r.name.toLowerCase(), type: r => kindOf(r.c), work: r => r.share, words: r => r.words, changed: r => r.c.updated || 0 };
   const shown = [...rows].sort((a, b) => { const x = by[sort.col](a), y = by[sort.col](b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || a.words - b.words || a.name.localeCompare(b.name); });
   const press = (col) => setSort(s => (s.col === col ? { col, dir: -s.dir } : { col, dir: col === "changed" ? -1 : 1 }));
+  const allOpen = rows.length > 0 && rows.every(r => openIds.has(r.c.id));
   const partsOf = ({ c, t }) => [
     ...(c.way === "film" ? [t.film?.link && "Film link", t.film?.text && "Transcript or description", t.film?.audio && "Audio file"]
       : c.way === "html" ? [t.html && "HTML file"]
@@ -234,27 +251,30 @@ function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
     <style>{PROG_CSS}</style>
     <div className="xpg-wrap"><table className="xpg">
       <thead><tr>
-        {PROG_COLS.map(([k, say]) => <th key={k} scope="col" aria-sort={sort.col === k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}><button type="button" className="pt-focus" onClick={() => press(k)}>{say}<span aria-hidden="true">{sort.col === k ? (sort.dir > 0 ? "↑" : "↓") : "↕"}</span></button></th>)}
-        <th scope="col"><span className="xpg-h">Links</span></th>
+        {PROG_COLS.map(([k, say], i) => <th key={k} scope="col" aria-sort={sort.col === k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}>
+          <button type="button" className="pt-focus" onClick={() => press(k)}>{say}<span aria-hidden="true">{sort.col === k ? (sort.dir > 0 ? "↑" : "↓") : "↕"}</span></button>
+          {i === PROG_COLS.length - 1 && <button type="button" className="xpg-all pt-focus" onClick={() => setOpenIds(allOpen ? new Set() : new Set(rows.map(r => r.c.id)))}>{allOpen ? "Close all" : "Open all"}</button>}
+        </th>)}
       </tr></thead>
       <tbody>
-        {shown.map(r => { const { c, list, ok } = r, miss = list.filter(l => !l.ok), film = /^https?:\/\//i.test(c.film?.url || "") ? c.film.url : "";
-          const open = !!opened?.[c.id], more = miss.length > 0 || !open;
-          return <Fragment key={c.id}><tr className={"xpg-top" + (more ? " xpg-has" : "")}>
-            <td><span className="xpg-team"><span className="xpg-faces">{(c.names || []).map(n => <Avatar key={n} profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={40} />)}</span><span>{r.name}</span></span></td>
-            <td><span className="xpg-type">{kindOf(c)}</span></td>
-            <td>
-              <span className="xpg-num"><span className={"xpg-bar" + (list.length && !miss.length ? " all" : "")}><span style={{ width: Math.round(r.share * 100) + "%" }} /></span>{ok} of {list.length}</span></td>
-            <td><span className="xpg-num"><span className="xpg-bar"><span style={{ width: Math.round((r.words / top) * 100) + "%" }} /></span>{r.words.toLocaleString("en-US")}</span></td>
-            <td><span className="xpg-pills">{partsOf(r).map(say => <span className="xpg-pill" key={say}>{say}</span>)}</span></td>
-            <td><span className="xpg-when">{stamp(c.updated)}</span>{seen && (c.updated || 0) > seen ? <span className="xpg-pills"><span className="xpg-pill new">Changed</span></span> : null}</td>
-            <td><span className="xpg-links"><Chip href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Chip><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip>{film && <Chip href={film}>Film link</Chip>}<Chip href={`${base}?review&st=${c.id}`}>Pre-production</Chip></span></td>
+        {shown.map(r => { const { c, list, ok } = r, miss = list.filter(l => !l.ok), film = /^https?:\/\//i.test(c.film?.url || "") ? c.film.url : "", on = openIds.has(c.id), ready = !!opened?.[c.id];
+          return <Fragment key={c.id}><tr className={"xpg-top" + (on ? " on" : "")} onClick={() => toggle(c.id)}>
+            <td><button type="button" className="xpg-team pt-focus" aria-expanded={on} onClick={e => { e.stopPropagation(); toggle(c.id); }}>
+              <svg className="xpg-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+              <span className="xpg-faces">{(c.names || []).map(n => <Avatar key={n} profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={36} />)}</span><span>{r.name}</span></button></td>
+            <td><span className="xpg-pill">{kindOf(c)}</span></td>
+            <td><span className="xpg-num"><span className={"xpg-bar" + (list.length && !miss.length ? " all" : "")}><span style={{ width: Math.round(r.share * 100) + "%" }} /></span><b>{ok} of {list.length}</b></span></td>
+            <td><span className="xpg-num"><span className="xpg-bar"><span style={{ width: Math.round((r.words / top) * 100) + "%" }} /></span><b>{r.words.toLocaleString("en-US")}</b></span></td>
+            <td><span className="xpg-when">{stamp(c.updated)}{seen && (c.updated || 0) > seen ? <span className="xpg-pill new">Changed</span> : null}</span></td>
           </tr>
-          {/* What the checklist still asks for, under the row so a row stays one line tall. */}
-          {more && <tr className="xpg-sub"><td colSpan={7}><span className="xpg-pills">
-            {!open && <span className="xpg-pill new">Pre-production not approved</span>}
-            {miss.map(l => <span className="xpg-pill" key={l.id}>{l.say}{l.need > 1 ? ` (${l.have} of ${l.need})` : ""}</span>)}
-          </span></td></tr>}
+          {on && <tr className="xpg-sub"><td colSpan={PROG_COLS.length}><dl className="xpg-more">
+            {(miss.length > 0 || !ready) && <><dt>Still missing</dt><dd><span className="xpg-pills">
+              {!ready && <span className="xpg-pill new">Pre-production not approved</span>}
+              {miss.map(l => <span className="xpg-pill" key={l.id}>{l.say}{l.need > 1 ? ` (${l.have} of ${l.need})` : ""}</span>)}
+            </span></dd></>}
+            <dt>Parts</dt><dd><span className="xpg-pills">{partsOf(r).map(say => <span className="xpg-pill" key={say}>{say}</span>)}</span></dd>
+            <dt>Links</dt><dd><span className="xpg-pills"><Chip href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Chip><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip>{film && <Chip href={film}>Film link</Chip>}<Chip href={`${base}?review&st=${c.id}`}>Pre-production</Chip></span></dd>
+          </dl></td></tr>}
           </Fragment>; })}
       </tbody>
     </table></div>
