@@ -166,7 +166,7 @@ const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "{}")
  * pages: the challenge's other pages (Control, Grade and the rest) and
  * classes: the same review in another class, each [{ say, href, on }].
  */
-export default function ReviewFrame({ config, title, pages = [], classes = [], people, others = [], value, onPick, parts: drawer = [], summary = null, children }) {
+export default function ReviewFrame({ config, title, pages = [], classes = [], people, others = [], value, onPick, parts: drawer = [], summary = null, plain = false, children }) {
   const [sort, setSort] = useState(() => (SORTS.some(([k]) => k === kept().sort) ? kept().sort : "submitted"));
   const [only, setOnly] = useState(() => !!kept().only);
   const [open, setOpen] = useState(false), [sorting, setSorting] = useState(false), [at, setAt] = useState("");
@@ -176,10 +176,11 @@ export default function ReviewFrame({ config, title, pages = [], classes = [], p
   const ordered = useMemo(() => inOrder(people, sort), [people, sort]);
   const shown = only ? ordered.filter(p => p.state === "waiting") : ordered;
   const chosen = people.find(p => p.id === value) || null;
-  const onSummary = value === SUMMARY || (!chosen && !!value);
+  // `plain`: a page that is the summary alone, with no students to walk (the final project's progress page).
+  const onSummary = plain || value === SUMMARY || (!chosen && !!value);
   // With nobody in the address the page opens on the first one waiting on him, in the order they submitted.
   useEffect(() => {
-    if (value) return;
+    if (plain || value) return;
     const first = inOrder(people, "submitted").find(p => p.state === "waiting");
     onPick(first ? first.id : SUMMARY);
   }, [value, people]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -247,7 +248,7 @@ export default function ReviewFrame({ config, title, pages = [], classes = [], p
             {pages.length > 1 ? <LinkDrop label="Pages" links={pages} /> : null}
             {classes.length > 1 ? <LinkDrop label="Class" links={classes} /> : null}
             <h1 className="rf-title">{title}</h1>
-            <span className="rf-nav">
+            {plain ? null : <span className="rf-nav">
               {/* Andrew, 2026-12-03: "the previous and next buttons can be small arrows." */}
               <button type="button" className="rf-step rf-arrow pt-focus" aria-label="Previous" title="Previous" disabled={!shown.length || i === 0} onClick={() => step(-1)}><svg className="rf-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg></button>
               <span className="rf-menu" ref={menu}>
@@ -278,7 +279,7 @@ export default function ReviewFrame({ config, title, pages = [], classes = [], p
                   </div>
                 ) : null}
               </span>
-            </span>
+            </span>}
           </div>
         </header>
         {onSummary ? <div className="rf-wide pt-body">{summary}</div> : (

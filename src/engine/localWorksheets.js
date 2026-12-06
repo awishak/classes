@@ -133,7 +133,7 @@ export const LOCAL_WORKSHEETS = [
   // step. Andrew: "What day do students first need the builder?" Monday,
   // November 30. COMM 999 only until he opens the sheet. review is every
   // project with Release, control is how every rule works.
-  { key: FINAL_PROJECT_KEY, title: FINAL_PROJECT_TITLE, mount: mountExhibit, own: true, review: ExhibitReview, framed: true, control: ExhibitControl, open: ["comm999"], classes: ["comm3", "comm118", "comm999"] },
+  { key: FINAL_PROJECT_KEY, title: FINAL_PROJECT_TITLE, mount: mountExhibit, own: true, review: ExhibitReview, framed: true, progress: true, control: ExhibitControl, open: ["comm999"], classes: ["comm3", "comm118", "comm999"] },
   // The visual story portal itself, planned 2026-10-13. COMM 999 first.
   { key: VISUAL_STORY_KEY, title: VISUAL_STORY_TITLE, mount: mountVisualStory, review: StoryReview, open: ["comm999"], classes: ["comm3", "comm999"] },
 ];

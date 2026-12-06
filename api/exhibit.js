@@ -45,7 +45,7 @@ import { callerAllowed, callerEmail, readBody } from "./_auth.js";
 import { SUPABASE_URL, serviceKey, serviceHeaders } from "./_supabase.js";
 import { isInstructorEmail } from "../src/instructors.js";
 import { memo, forget } from "./_cache.js";
-import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, OUTLINE_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, idOfSlug } from "../src/engine/exhibit/model.js";
+import { CLASSES, PRACTICE, ALL_TOPICS, FINAL_DUE, OUTLINE_DUE, MAX_DOC, MAX_COMMENT, emptyDoc, mergeDocs, publicDoc, lockedAt, checklist, outlineDone, wordCount, tallyOf, idOfSlug } from "../src/engine/exhibit/model.js";
 import { PRE_AID, PRE_GRADES, feedbackOf, gradeFor, snapOf } from "../src/engine/exhibit/premodel.js";
 import { projectOf, writeRead, lateRows, lateNoteOf, sheetKeyOf } from "../src/engine/exhibit/taread.js";
 import { placeCard, releasePatch, releaseStateOf, boardOf } from "../src/engine/grades.js";
@@ -236,7 +236,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, staff: !!doc.staff, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", film: doc.way === "film" ? { url: String(doc.film?.url || ""), audio: String(doc.film?.audio || ""), text: String(doc.film?.text || "") } : null, handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
+  ...(full ? { makers: doc.makers, staff: !!doc.staff, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), tally: tallyOf(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", film: doc.way === "film" ? { url: String(doc.film?.url || ""), audio: String(doc.film?.audio || ""), text: String(doc.film?.text || "") } : null, handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {

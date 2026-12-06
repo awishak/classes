@@ -257,7 +257,7 @@ export default function WorksheetPage({ config, worksheetKey }) {
   };
   const wantIndex = local && search.has("index");
   // A sheet's own page for the instructor, like pre-production's topic review.
-  const wantReview = local && local.review && search.has("review");
+  const wantReview = local && local.review && (search.has("review") || (!!local.progress && search.has("progress")));
   // And the control page: how the sheet works, and what each student gets.
   // Andrew, 2026-10-29: "a control page, an instructor page that tells me
   // exactly why everything's happening and exactly how everything is happening."

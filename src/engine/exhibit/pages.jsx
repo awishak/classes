@@ -173,6 +173,91 @@ button.xst-team:hover,.xst-team[aria-pressed="true"]{box-shadow:0 0 0 3px var(--
 @media (max-width:700px){.xst-row{grid-template-columns:1fr}}
 `;
 
+// ─── the final project, as the class builds it ───
+//
+// Andrew, 2026-12-06, of the pre-production review's Class summary: "need a
+// page like this but for final project to stay updated on them. type, how
+// much work, words, parts, links". One row a team in the same frame, at
+// ?progress: what they are making, the builder's own checklist as a bar,
+// the words, what is in the file, when they last saved, and the ways in.
+// Every heading sorts. The page opens on the teams with the least done.
+const PROG_CSS = `
+.xpg-wrap{overflow-x:auto;border-radius:16px;background:var(--surface-card,#fff);box-shadow:0 0 0 1px var(--line-soft,#ddd)}
+.xpg{width:100%;border-collapse:collapse;font-size:16px;line-height:1.35}
+.xpg th,.xpg td{padding:12px 14px;text-align:left;vertical-align:top;color:var(--text-primary,#111)}
+.xpg thead th{font-size:16px;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-strong,#bbb);padding:6px 6px}
+.xpg thead button{font:inherit;color:inherit;background:transparent;border:0;border-radius:10px;min-height:44px;padding:0 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.xpg thead button:hover{background:var(--surface-page,#f6f4f1)}
+.xpg thead span.xpg-h{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
+.xpg tbody tr+tr td{border-top:1px solid var(--line-soft,#ddd)}
+.xpg-team{display:flex;align-items:center;gap:10px;font-weight:700;min-width:190px}
+.xpg-faces{display:inline-flex;flex:none}
+.xpg-faces>*+*{margin-left:-10px}
+.xpg-num{display:flex;align-items:center;gap:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xpg-bar{display:block;flex:none;width:110px;height:14px;border-radius:4px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);overflow:hidden}
+.xpg-bar>span{display:block;height:100%;border-radius:4px;background:var(--text-primary,#111)}
+.xpg-bar.all>span{background:var(--pt-done-ink,#166534)}
+.xpg-pills{display:flex;flex-wrap:wrap;gap:6px}
+.xpg-num+.xpg-pills,.xpg-when+.xpg-pills{margin-top:8px}
+.xpg-pill{display:inline-block;font-size:15px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--surface-page,#f1eeea);box-shadow:inset 0 0 0 1px var(--line-soft,#ddd);color:var(--text-primary,#111)}
+.xpg-pill.new{background:var(--text-primary,#111);color:var(--surface-card,#fff);box-shadow:none}
+.xpg-when{white-space:nowrap;font-weight:600}
+.xpg-type{font-weight:700;white-space:nowrap}
+`;
+const PROG_COLS = [["team", "Team"], ["type", "Type"], ["work", "Work"], ["words", "Words"], ["parts", "Parts"], ["changed", "Last change"]];
+const kindOf = (c) => (c.way === "film" ? "Film" : c.way === "html" ? "Own HTML" : "Exhibit");
+const some = (n, one, many) => n + " " + (n === 1 ? one : many);
+const seenKey = (cls) => "exhibit-progress-seen-" + cls;
+
+function ExhibitProgress({ config, cards, notStarted, photos, base, opened }) {
+  const [sort, setSort] = useState({ col: "work", dir: 1 });
+  // The teams that saved since he last opened this page get a mark. The last visit is kept in this browser.
+  const [seen] = useState(() => { try { return Number(localStorage.getItem(seenKey(config.id))) || 0; } catch { return 0; } });
+  useEffect(() => { try { localStorage.setItem(seenKey(config.id), String(Date.now())); } catch { /* a convenience */ } }, [config.id]);
+  const rows = cards.map(c => { const list = c.list || [], ok = list.filter(l => l.ok).length, t = c.tally || {};
+    return { c, t, list, ok, share: list.length ? ok / list.length : 0, words: (c.words || 0) + (t.filmWords || 0), name: (c.names || []).join(" and ") }; });
+  const top = Math.max(1, ...rows.map(r => r.words));
+  const by = { team: r => r.name.toLowerCase(), type: r => kindOf(r.c), work: r => r.share, words: r => r.words, parts: r => (r.t.blocks || 0) + (r.t.pics || 0) + (r.t.audio || 0) + (r.t.video || 0) + (r.t.sources || 0), changed: r => r.c.updated || 0 };
+  const shown = [...rows].sort((a, b) => { const x = by[sort.col](a), y = by[sort.col](b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || a.words - b.words || a.name.localeCompare(b.name); });
+  const press = (col) => setSort(s => (s.col === col ? { col, dir: -s.dir } : { col, dir: col === "changed" ? -1 : 1 }));
+  const partsOf = ({ c, t }) => [
+    ...(c.way === "film" ? [t.film?.link && "Film link", t.film?.text && "Transcript or description", t.film?.audio && "Audio file"]
+      : c.way === "html" ? [t.html && "HTML file"]
+      : [some(t.pages || 0, "page", "pages"), some(t.blocks || 0, "block", "blocks")]),
+    t.pics ? some(t.pics, "picture", "pictures") : "", t.audio ? some(t.audio, "audio clip", "audio clips") : "", t.video ? some(t.video, "video", "videos") : "",
+    some(t.sources || 0, "source", "sources"),
+  ].filter(Boolean);
+  return <>
+    <style>{PROG_CSS}</style>
+    <div className="xpg-wrap"><table className="xpg">
+      <thead><tr>
+        {PROG_COLS.map(([k, say]) => <th key={k} scope="col" aria-sort={sort.col === k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}><button type="button" className="pt-focus" onClick={() => press(k)}>{say}<span aria-hidden="true">{sort.col === k ? (sort.dir > 0 ? "↑" : "↓") : "↕"}</span></button></th>)}
+        <th scope="col"><span className="xpg-h">Links</span></th>
+      </tr></thead>
+      <tbody>
+        {shown.map(r => { const { c, list, ok } = r, miss = list.filter(l => !l.ok), film = /^https?:\/\//i.test(c.film?.url || "") ? c.film.url : "";
+          return <tr key={c.id}>
+            <td><span className="xpg-team"><span className="xpg-faces">{(c.names || []).map(n => <Avatar key={n} profile={{ avatar: (photos || {})[n] }} name={n} accent={config.accent} size={40} />)}</span><span>{r.name}</span></span></td>
+            <td><span className="xpg-type">{kindOf(c)}</span></td>
+            <td>
+              <span className="xpg-num"><span className={"xpg-bar" + (list.length && !miss.length ? " all" : "")}><span style={{ width: Math.round(r.share * 100) + "%" }} /></span>{ok} of {list.length}</span>
+              {(miss.length > 0 || !opened?.[c.id]) && <span className="xpg-pills">
+                {!opened?.[c.id] && <span className="xpg-pill new">Pre-production not approved</span>}
+                {miss.map(l => <span className="xpg-pill" key={l.id}>{l.say}{l.need > 1 ? ` (${l.have} of ${l.need})` : ""}</span>)}
+              </span>}
+            </td>
+            <td><span className="xpg-num"><span className="xpg-bar"><span style={{ width: Math.round((r.words / top) * 100) + "%" }} /></span>{r.words.toLocaleString("en-US")}</span></td>
+            <td><span className="xpg-pills">{partsOf(r).map(say => <span className="xpg-pill" key={say}>{say}</span>)}</span></td>
+            <td><span className="xpg-when">{stamp(c.updated)}</span>{seen && (c.updated || 0) > seen ? <span className="xpg-pills"><span className="xpg-pill new">Changed</span></span> : null}</td>
+            <td><span className="xpg-pills"><Chip href={`${exhibitHref(c)}?preview=${c.preview}`}>Read</Chip><Chip href={`${base}?s=${encodeURIComponent((c.makers || [])[0] || "")}`}>Their file</Chip>{film && <Chip href={film}>Film link</Chip>}<Chip href={`${base}?review&st=${c.id}`}>Pre-production</Chip></span></td>
+          </tr>; })}
+      </tbody>
+    </table></div>
+    {notStarted.length > 0 && <><Sec name="Not started" />
+      <div className="pt-row off"><div className="pt-main"><span className="pt-text">{notStarted.join(", ")}</span></div></div></>}
+  </>;
+}
+
 /** Every project in the class: where each stands, the outline, the checklist, Release and reopen. */
 export function ExhibitReview({ config, roster = [], pages = [] }) {
   const [got, setGot] = useState(null), [err, setErr] = useState(""), [showWho, setShowWho] = useState(false);
@@ -181,6 +266,9 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   const pick = (id) => { setWho(id); pickStudent(id); };
   const load = () => loadGallery(config.id, true).then(setGot).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [config.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // ?progress is the final project as the class builds it (ExhibitProgress), read again every minute while it is open.
+  const progress = useMemo(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("progress"), []);
+  useEffect(() => { if (!progress) return undefined; const t = setInterval(load, 60000); return () => clearInterval(t); }, [config.id, progress]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [photos] = usePhotos(config.storageKey);
   const standing = usePerformance(config);
   // Andrew, 2026-12-03, evening: "rerun the review of all the ... projects that
@@ -249,7 +337,10 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
   const partsOf = (c) => { const read = reads[c.id];
     const sub = read ? [...checksOf(c.cls).filter(k => read.checks?.[k.k]).map(k => ({ id: "rf-ck-" + k.k, name: k.name, mark: okOf(read, pre[c.id], k.k) ? "ok" : "mid" })), { id: "rf-ck-sources", name: "Sources" }] : [];
     return [{ id: "rf-overview", name: "Overview" }, { id: "rf-summary", name: "Student summary" }, { id: "rf-ta", name: "TA feedback", sub }, { id: "rf-notes", name: "Your notes" }, { id: "rf-work", name: "Their work" }]; };
-  const classes = ["comm3", "comm118"].includes(config.id) ? [["comm3", "COMM 3"], ["comm118", "COMM 118"]].map(([id, say]) => ({ say, href: `/${id}/worksheets/final-project?review`, on: id === config.id })) : [];
+  const classes = ["comm3", "comm118"].includes(config.id) ? [["comm3", "COMM 3"], ["comm118", "COMM 118"]].map(([id, say]) => ({ say, href: `/${id}/worksheets/final-project?${progress ? "progress" : "review"}`, on: id === config.id })) : [];
+  const menu = [...pages.map(l => (progress ? { ...l, on: false } : l)), { say: "Progress", href: base + "?progress", on: progress }];
+  if (progress) return <ReviewFrame plain config={config} title="Final project" pages={menu} classes={classes} people={[]} value=""
+    summary={<ExhibitProgress config={config} cards={cards} notStarted={notStarted} photos={photos} base={base} opened={got.outlines || {}} />} />;
   const summary = <>
     <style>{".aic .pt-meta,.aic .pt-sub,.aic .pt-quiet{font-size:16px;color:var(--text-primary)}"}</style>
     <div className="pt-stack">
@@ -293,7 +384,7 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
       <div className="pt-row off"><div className="pt-main"><span className="pt-text">{notStarted.join(", ")}</span></div></div></>}
   </>;
   return (
-    <ReviewFrame config={config} title="Final pre-production" pages={pages} classes={classes} people={people} others={notStarted.map(shortName)} value={who} onPick={pick} parts={chosen ? partsOf(chosen.c) : []} summary={summary}>
+    <ReviewFrame config={config} title="Final pre-production" pages={menu} classes={classes} people={people} others={notStarted.map(shortName)} value={who} onPick={pick} parts={chosen ? partsOf(chosen.c) : []} summary={summary}>
       {chosen ? <PreRead key={chosen.id} config={config} c={chosen.c} read={reads[chosen.id]} pre={pre[chosen.id]} photos={photos} approved={!!got.outlines?.[chosen.id]} onDone={load} standing={standing}>
         <span className="pt-acts">{acts(chosen.c)}</span>
         {work(chosen.c)}

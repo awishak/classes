@@ -363,6 +363,16 @@ export function checklist(doc, classId) {
   return out;
 }
 
+/** What is in a project, counted, for the instructor's progress page (pages.jsx ExhibitProgress). */
+export function tallyOf(doc) {
+  const d = doc || {};
+  return {
+    pages: (d.pages || []).filter(p => p && !p.gone).length, blocks: allBlocks(d).length, pics: pictures(d).length,
+    audio: count(d, b => b.t === "audio" && safeUrl(b.url)), video: count(d, b => b.t === "video" && videoOf(b.url)),
+    sources: sourcesOf(d), film: filmParts(d), filmWords: words(d.film?.text), html: !!safeUrl(d.html?.url),
+  };
+}
+
 /** What a film project has on file: the linked film, the transcript or long description, the audio file. */
 export const filmParts = (d) => ({ link: !!videoOf(d?.film?.url), text: !!String(d?.film?.text || "").trim(), audio: !!safeUrl(d?.film?.audio) });
 
