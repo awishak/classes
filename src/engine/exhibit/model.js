@@ -15,8 +15,10 @@
 export const EXHIBIT_KEY = "final-project";
 export const EXHIBIT_TITLE = "Final project";
 
-// "let's make them all due Thursday at 12 pm Dec 10". Pacific.
-export const FINAL_DUE = "2026-12-10T12:00:00-08:00";
+// "let's make them all due Thursday at 12 pm Dec 10". Pacific. Then, Andrew,
+// 2026-12-06: "Im giving everyone in teh class an extension until firday night
+// for the final project", and yes to Friday, December 11 at 11:59 PM.
+export const FINAL_DUE = "2026-12-11T23:59:00-08:00";
 // The outline is the builder's first step, graded Complete or Not quite.
 // "let's make pre-pro due thursday not friday."
 export const OUTLINE_DUE = "2026-12-03T23:59:00-08:00";

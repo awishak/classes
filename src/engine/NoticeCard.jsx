@@ -22,6 +22,12 @@ const TAP = TOKENS.TAP;
 
 const label = { fontFamily: TOKENS.FONT.label, fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: TEXT_MUTED };
 
+// A web address in his words is a link a student can tap. Andrew, 2026-12-06,
+// on the department survey card: "then a link". The words stay his; only the
+// address becomes tappable, and it opens beside the site, not over it.
+const linked = (text, color) => String(text || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+  i % 2 ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="ca-focus" style={{ color, fontWeight: 600, textDecoration: "underline" }}>{part}</a> : part);
+
 export default function NoticeCard({ config, text, instructor, onDone }) {
   const a = config.accent;
   return (
@@ -43,7 +49,7 @@ export default function NoticeCard({ config, text, instructor, onDone }) {
             {config.instructor?.photo ? <AvatarPreview value={config.instructor.photo} accent={a} size={44} /> : null}
             <span style={label}>A message from Dr. Ishak</span>
           </div>
-          <div style={{ fontSize: 19, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{text}</div>
+          <div style={{ fontSize: 19, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{linked(text, a)}</div>
         </section>
         {/* Right under what it says. Andrew, 2026-09-21: "the go to the site
             button is too close to the bottom. can we put it right under the

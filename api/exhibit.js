@@ -5,7 +5,7 @@
 //   - "One shared exhibit": a pair opens the same file and either partner
 //     edits. Who is a pair comes from the decisions file the preferences
 //     review writes (final-project.js); everyone else works alone.
-//   - It "locks at noon" on Thursday, December 10. After that nothing is
+//   - It "locks at noon" on Thursday, December 10, moved 2026-12-06 to Friday, December 11, at 11:59 PM. After that nothing is
 //     saved or uploaded, unless he has reopened that one project.
 //   - Nothing is public until he presses Release, one button a class. Before
 //     that a project is read by its makers, by him, and by anyone holding
@@ -475,7 +475,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
-  if (lockOf(state, id)) return res.status(423).json({ ok: false, locked: true, error: "The final project closed on Thursday, December 10, at 12 PM." });
+  if (lockOf(state, id)) return res.status(423).json({ ok: false, locked: true, error: "The final project closed on Friday, December 11, at 11:59 PM." });
 
   if (op === "upload") {
     const type = String(body.type || ""), size = Number(body.size || 0), name = String(body.name || "file");

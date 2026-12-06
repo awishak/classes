@@ -10,7 +10,7 @@
 //     the pages and say what goes on each. That outline is graded Thursday,
 //     December 3, and is already the exhibit's skeleton.
 //   - Nothing is handed in. "The deadline takes whatever is there": the
-//     builder saves as they type and locks Thursday, December 10, at 12 PM.
+//     builder saves as they type and locks Friday, December 11, at 11:59 PM.
 //   - Partners share one exhibit and either can edit. A save merges with the
 //     partner's (model.js mergeDocs), so neither overwrites the other.
 //   - A checklist per class ticks itself and never blocks anything.

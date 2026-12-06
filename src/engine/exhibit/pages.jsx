@@ -339,7 +339,7 @@ const RULES = [
   ["Saving and the deadline", [
     "The final itself has no hand-in button. The builder saves about a second after each change.",
     "When two partners edit at once, each save is merged with the other: the newer copy of each block, page and source wins, and a deleted thing stays deleted.",
-    "At 12:00 PM on Thursday, December 10, the server stops taking saves and uploads. What is there is the final.",
+    "At 11:59 PM on Friday, December 11, the server stops taking saves and uploads. What is there is the final.",
     "Reopen for a day, on the review page after the deadline, lets one project save again for 24 hours.",
   ]],
   ["The look", [
