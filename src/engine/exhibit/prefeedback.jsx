@@ -205,7 +205,7 @@ function changedSince(c, read) {
   const snap = read?.snap;
   if (!snap) return [];
   const now = { headline: c.headline || "", summary: c.summary || "", topic: [c.topic?.text, c.topic?.change].filter(Boolean).join(" | "), way: c.way || "", part: c.part || "",
-    pages: (c.pages || []).filter(p => p.name || p.plan).map(p => (p.name || "") + ": " + (p.plan || "")).join("\n") };
+    pages: (c.pages || []).filter(p => p.name || p.plan).map(p => String(p.name || "").trim() + ": " + String(p.plan || "").trim()).join("\n") };
   for (const [k] of asksOf(c.cls)) now["q_" + k] = c.asks?.["q_" + k] || "";
   const say = (k) => FIELD_SAY[k] || (asksOf(c.cls).find(([a]) => "q_" + a === k) || [])[1] || k;
   return Object.keys(snap).filter(k => String(snap[k] || "").trim() !== String(now[k] ?? "").trim()).map(k => [say(k), snap[k], now[k] ?? ""]);

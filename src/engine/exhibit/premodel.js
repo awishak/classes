@@ -127,6 +127,8 @@ export function snapOf(p) {
   const out = { headline: p.headline || "", summary: p.summary || "", topic: [p.topic?.text, p.topic?.change].filter(Boolean).join(" | "), way: p.way || "" };
   (p.answers || []).forEach(a => { out["q_" + a.k] = a.text || ""; });
   if (p.part) out.part = p.part.text || "";
-  out.pages = (p.pages || []).map(g => g.name + ": " + g.plan).join("\n");
+  // Trimmed, the way the pull and the TA read them: a space left after a page
+  // name is not a change to the work (2026-12-06, a late hand-in read as changed).
+  out.pages = (p.pages || []).map(g => String(g.name || "").trim() + ": " + String(g.plan || "").trim()).join("\n");
   return out;
 }
