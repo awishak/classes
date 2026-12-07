@@ -381,7 +381,7 @@ function MapEditor({ b, set }) {
 
 function BlockEditor({ b, set, sources, classId, as, onNewSource }) {
   const toast = useContext(Toast);
-  const SourcePick = ({ k = "source" }) => <label className="f"><span>Source</span><select value={b[k] || ""} onChange={e => set({ [k]: e.target.value })}><option value="">None</option>{sources.filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 50)}</option>)}</select></label>;
+  const SourcePick = ({ k = "source" }) => <label className="f"><span>Source</span><select value={b[k] || ""} onChange={e => (e.target.value === "+" ? onNewSource() : set({ [k]: e.target.value }))}><option value="">None</option>{sources.filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 50)}</option>)}<option value="+">Add a new source</option></select></label>;
   if (EXTRA_FORMS.includes(b.t)) return <ExtraEditor b={b} set={set} sources={sources} classId={classId} as={as} onNewSource={onNewSource} kit={{ F, Upload, ImageFields, AUD, GLYPH, toast }} />;
   if (b.t === "text") return <TextEditor b={b} set={set} sources={sources} onNewSource={onNewSource} />;
   if (b.t === "heading") return <F label="Heading" value={b.text} onChange={v => set({ text: v })} />;
