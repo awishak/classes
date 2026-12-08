@@ -21,6 +21,7 @@ import { realStudents } from "./sections.js";
 import { rosterOf, nameShown, findStudent } from "./roster.js";
 import { owedOf, reportItems, isOverdue, donePatch, replyPatch, laterPatch, routePatch, plain } from "./owed.js";
 import { Linked, mentionsOf } from "./linkText.jsx";
+import { theirWork } from "./theirWork.js";
 import { Reopen } from "./Reopen.jsx";
 import { embedOf } from "./GradeView.jsx";
 import { NAV_CLASS } from "./TopNav.jsx";
@@ -138,7 +139,7 @@ export function Open({ item, feed, act, where, peek }) {
   const add = (words) => setDraft(d => (d.trim() ? d.trim() + " " : "") + words);
   const links = item.name ? linksOf(config, data) : null;
   // A challenge named in the words is a highlighted link to it (linkText.jsx).
-  const mentions = mentionsOf(config, assignmentsOf(config, data), true);
+  const mentions = mentionsOf(config, assignmentsOf(config, data), true, Date.now(), item.name ? (a) => theirWork(config, data, a, item.name) : null);
   const asg = item.kind === "challenge" ? assignmentsOf(config, data).find(a => a.id === item.aid) : null;
   const student = item.name ? findStudent(rosterOf(config, data), item.name) : null;
   // A link in a bubble opens in the popup when its file can sit in a frame.

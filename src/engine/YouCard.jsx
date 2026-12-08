@@ -6,6 +6,7 @@
 import { waitingItems, waitingNames, talkOf, donePatch, replyPatch } from "./owed.js";
 import { assignmentsOf, isHidden } from "./profileTask.js";
 import { Linked, mentionsOf } from "./linkText.jsx";
+import { theirWork } from "./theirWork.js";
 import { useState, useEffect } from "react";
 import { genId } from "../utils.jsx";
 import { schedulingLinkOf } from "../instructors.js";
@@ -203,7 +204,7 @@ function Thread({ config, data, name, accent, instructor }) {
   const msgs = talkOf(data, assignmentsOf(config, data), name, { grades: !!instructor });
   if (!msgs.length) return <Muted>No messages yet.</Muted>;
   // A challenge named in a message is a highlighted link to it (linkText.jsx).
-  const mentions = mentionsOf(config, assignmentsOf(config, data), !!instructor);
+  const mentions = mentionsOf(config, assignmentsOf(config, data), !!instructor, Date.now(), instructor ? (asg) => theirWork(config, data, asg, name) : null);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {msgs.map(m => <Bubble key={m.id} m={m} accent={accent} config={config} data={data} name={name} instructor={instructor} mentions={mentions} />)}

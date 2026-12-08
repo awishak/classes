@@ -29,8 +29,7 @@ import { useFeeds, INBOX_CSS } from "./InboxPage.jsx";
 import { isOverdue, replyPatch, donePatch, talkOf } from "./owed.js";
 import { Linked, mentionsOf } from "./linkText.jsx";
 import { assignmentsOf } from "./profileTask.js";
-import { recordOf } from "./StudentPage.jsx";
-import { embedOf } from "./GradeView.jsx";
+import { theirWork } from "./theirWork.js";
 import { nameShown } from "./roster.js";
 import { useWorksheetSheets, withWorksheetSubmits } from "./worksheetSubmits.js";
 import { dayOf, countsOf, isBug, dayKey } from "./today.js";
@@ -100,9 +99,9 @@ function People({ names, feed, peek }) {
 // inbox's word for it) swaps the waiting words for the whole conversation,
 // the messages and what was said on each challenge, opened at its newest end
 // with the box still under it. And a challenge named in the words is a
-// highlighted link: a press opens that student's work on it where there is a
-// file to show, Grade Flow on that challenge otherwise.
-function Waiting({ item, feed, act, peek }) {
+// highlighted link to that student's own work on it (theirWork.js), in a tab
+// of its own; Grade Flow on that challenge when they have nothing on file.
+function Waiting({ item, feed, act }) {
   const { config, data } = feed;
   const [draft, setDraft] = useState("");
   const [whole, setWhole] = useState(false);
@@ -113,14 +112,7 @@ function Waiting({ item, feed, act, peek }) {
   }, [item.id, whole]);
   useEffect(() => { if (whole && talk.current) talk.current.scrollTop = talk.current.scrollHeight; }, [whole]);
   const assignments = assignmentsOf(config, data);
-  const mentions = mentionsOf(config, assignments, true);
-  const onMention = (m) => {
-    const asg = item.name ? assignments.find(a => a.id === m.aid) : null;
-    const href = asg ? recordOf(config, data, asg, item.name).link : "";
-    if (!href || !embedOf(href)) return false;
-    peek(item.classId, item.name, { href, title: asg.title });
-    return true;
-  };
+  const mentions = mentionsOf(config, assignments, true, Date.now(), item.name ? (asg) => theirWork(config, data, asg, item.name) : null);
   const send = () => { if (draft.trim()) act(item, d => replyPatch(d, item, draft)); };
   return (
     <div className="ib-open td-open" ref={box}>
@@ -130,13 +122,13 @@ function Waiting({ item, feed, act, peek }) {
             <div key={m.id} className={"ib-msg" + (m.from === "instructor" ? " mine" : "")}>
               <div className="ib-bub">
                 {m.on ? <p className="td-on"><Pill>{m.on}</Pill></p> : null}
-                <p className="ib-words"><Linked text={m.text || (m.kind === "got_it" ? "Thumbs up" : "")} mentions={mentions} onMention={onMention} /></p>
+                <p className="ib-words"><Linked text={m.text || (m.kind === "got_it" ? "Thumbs up" : "")} mentions={mentions} /></p>
                 <p className="ib-when">{new Date(m.ts).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
               </div>
             </div>
           ))}
         </div>
-      ) : <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} mentions={mentions} onMention={onMention} /></p></div>}
+      ) : <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} mentions={mentions} /></p></div>}
       {item.name ? <textarea className="pt-field pt-focus ib-box td-box" value={draft} onChange={e => setDraft(e.target.value)} aria-label={"Reply to " + nameShown(data, item.name)}
         onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send(); }} /> : null}
       <div className="ib-acts">
@@ -256,7 +248,7 @@ export default function TodayPage() {
                         name={item.name ? nameShown(feed.data, item.name) : kindWords(item)}
                   snip={open ? "" : String(item.text || "").replace(/\s+/g, " ").trim()}
                         pills={<>{item.name && kindWords(item) ? <Pill>{kindWords(item)}</Pill> : null}<Pill kind={isOverdue(item, now) ? "late" : ""}>{dateWords(item.since)}</Pill></>}>
-                        <Waiting item={item} feed={feed} act={act} peek={peek} />
+                        <Waiting item={item} feed={feed} act={act} />
                       </Line>
                     );
                   }) : null}
