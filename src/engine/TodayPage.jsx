@@ -26,8 +26,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useFeeds, INBOX_CSS } from "./InboxPage.jsx";
-import { isOverdue, replyPatch, donePatch } from "./owed.js";
-import { Linked } from "./linkText.jsx";
+import { isOverdue, replyPatch, donePatch, talkOf } from "./owed.js";
+import { Linked, mentionsOf } from "./linkText.jsx";
+import { assignmentsOf } from "./profileTask.js";
+import { recordOf } from "./StudentPage.jsx";
+import { embedOf } from "./GradeView.jsx";
 import { nameShown } from "./roster.js";
 import { useWorksheetSheets, withWorksheetSubmits } from "./worksheetSubmits.js";
 import { dayOf, countsOf, isBug, dayKey } from "./today.js";
@@ -92,22 +95,54 @@ function People({ names, feed, peek }) {
 // is only what waits: what the student wrote since his last word, from its
 // first line, the box to answer in, and Send and Done right under it. The
 // rest of the conversation and the other presses are a button away, in the Inbox.
-function Waiting({ item, feed, act }) {
+//
+// Later the same day: "also allow me to see whole chat history." Thread (the
+// inbox's word for it) swaps the waiting words for the whole conversation,
+// the messages and what was said on each challenge, opened at its newest end
+// with the box still under it. And a challenge named in the words is a
+// highlighted link: a press opens that student's work on it where there is a
+// file to show, Grade Flow on that challenge otherwise.
+function Waiting({ item, feed, act, peek }) {
+  const { config, data } = feed;
   const [draft, setDraft] = useState("");
-  const box = useRef(null);
+  const [whole, setWhole] = useState(false);
+  const box = useRef(null), talk = useRef(null);
   useEffect(() => {
     const el = box.current && box.current.closest(".ib-item");
     if (el && el.scrollIntoView) el.scrollIntoView({ block: el.offsetHeight > window.innerHeight * 0.7 ? "start" : "nearest", behavior: "smooth" });
-  }, [item.id]);
+  }, [item.id, whole]);
+  useEffect(() => { if (whole && talk.current) talk.current.scrollTop = talk.current.scrollHeight; }, [whole]);
+  const assignments = assignmentsOf(config, data);
+  const mentions = mentionsOf(config, assignments, true);
+  const onMention = (m) => {
+    const asg = item.name ? assignments.find(a => a.id === m.aid) : null;
+    const href = asg ? recordOf(config, data, asg, item.name).link : "";
+    if (!href || !embedOf(href)) return false;
+    peek(item.classId, item.name, { href, title: asg.title });
+    return true;
+  };
   const send = () => { if (draft.trim()) act(item, d => replyPatch(d, item, draft)); };
   return (
     <div className="ib-open td-open" ref={box}>
-      <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} /></p></div>
-      {item.name ? <textarea className="pt-field pt-focus ib-box td-box" value={draft} onChange={e => setDraft(e.target.value)} aria-label={"Reply to " + nameShown(feed.data, item.name)}
+      {whole ? (
+        <div className="ib-talk td-talk" ref={talk}>
+          {talkOf(data, assignments, item.name, { grades: true }).map(m => (
+            <div key={m.id} className={"ib-msg" + (m.from === "instructor" ? " mine" : "")}>
+              <div className="ib-bub">
+                {m.on ? <p className="td-on"><Pill>{m.on}</Pill></p> : null}
+                <p className="ib-words"><Linked text={m.text || (m.kind === "got_it" ? "Thumbs up" : "")} mentions={mentions} onMention={onMention} /></p>
+                <p className="ib-when">{new Date(m.ts).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} mentions={mentions} onMention={onMention} /></p></div>}
+      {item.name ? <textarea className="pt-field pt-focus ib-box td-box" value={draft} onChange={e => setDraft(e.target.value)} aria-label={"Reply to " + nameShown(data, item.name)}
         onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send(); }} /> : null}
       <div className="ib-acts">
         {item.name ? <button type="button" className="pt-btn pt-focus" disabled={!draft.trim()} onClick={send}>Send</button> : null}
         <button type="button" className="pt-chip pt-focus" onClick={() => act(item, d => donePatch(d, item))}>Done</button>
+        {item.name ? <Chip on={whole} onClick={() => setWhole(w => !w)}>Thread</Chip> : null}
         <Chip href="/inbox">Inbox</Chip>
       </div>
     </div>
@@ -221,7 +256,7 @@ export default function TodayPage() {
                         name={item.name ? nameShown(feed.data, item.name) : kindWords(item)}
                   snip={open ? "" : String(item.text || "").replace(/\s+/g, " ").trim()}
                         pills={<>{item.name && kindWords(item) ? <Pill>{kindWords(item)}</Pill> : null}<Pill kind={isOverdue(item, now) ? "late" : ""}>{dateWords(item.since)}</Pill></>}>
-                        <Waiting item={item} feed={feed} act={act} />
+                        <Waiting item={item} feed={feed} act={act} peek={peek} />
                       </Line>
                     );
                   }) : null}
@@ -309,6 +344,10 @@ const TODAY_CSS = `
 .td .ib-item{scroll-margin-top:76px}
 .td-words{max-width:760px;max-height:240px;overflow:auto}
 .td .td-box{min-height:72px}
+.td .td-talk{max-height:300px}
+.td .ib-when{opacity:1}
+.td-on{margin:0 0 6px}
+.td .ib-msg.mine .pt-gpill{background:rgba(255,255,255,.18);color:inherit}
 .td-inbar{max-width:420px}
 .td-people{display:flex;gap:6px;flex-wrap:wrap}
 .pt-root .td-who{min-height:34px;padding:0 12px 0 5px;font-size:14px;cursor:pointer}

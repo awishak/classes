@@ -4,8 +4,8 @@
 // student thread. Threads persist via the shared store (Supabase + realtime).
 
 import { waitingItems, waitingNames, talkOf, donePatch, replyPatch } from "./owed.js";
-import { assignmentsOf } from "./profileTask.js";
-import { Linked } from "./linkText.jsx";
+import { assignmentsOf, isHidden } from "./profileTask.js";
+import { Linked, mentionsOf } from "./linkText.jsx";
 import { useState, useEffect } from "react";
 import { genId } from "../utils.jsx";
 import { schedulingLinkOf } from "../instructors.js";
@@ -158,7 +158,7 @@ const ThumbsUp = () => (
 // `instructor` is who is reading. Andrew, 2026-10-15: reading a student's
 // thread he saw the student's words marked You. Whoever reads is You, on the
 // right; the other side carries a name.
-function Bubble({ m, accent, config, data, name, instructor }) {
+function Bubble({ m, accent, config, data, name, instructor, mentions }) {
   // status messages render centered
   if (m.kind === "got_it" || m.kind === "confused" || m.kind === "meeting") {
     const text = m.kind === "got_it" ? "Thumbs up" : m.kind === "confused" ? "Said: I'm confused" : "Requested a meeting";
@@ -184,7 +184,7 @@ function Bubble({ m, accent, config, data, name, instructor }) {
         <div style={{ padding: "10px 14px", borderRadius: 16, fontSize: 15, lineHeight: 1.45,
           background: his ? accent + "12" : "#f3f4f6",
           color: TEXT_PRIMARY, border: isQuestion ? "1px solid #f59e0b55" : "none" }}>
-          <Linked text={m.text} />
+          <Linked text={m.text} mentions={mentions} />
           {/* A picture in a message. Andrew, 2026-10-19: a photo he picked
               for each student goes to them with a note, so a message can
               carry one, as `image`, a URL in the class's media bucket. */}
@@ -202,9 +202,11 @@ function Bubble({ m, accent, config, data, name, instructor }) {
 function Thread({ config, data, name, accent, instructor }) {
   const msgs = talkOf(data, assignmentsOf(config, data), name, { grades: !!instructor });
   if (!msgs.length) return <Muted>No messages yet.</Muted>;
+  // A challenge named in a message is a highlighted link to it (linkText.jsx).
+  const mentions = mentionsOf(config, assignmentsOf(config, data), !!instructor);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {msgs.map(m => <Bubble key={m.id} m={m} accent={accent} config={config} data={data} name={name} instructor={instructor} />)}
+      {msgs.map(m => <Bubble key={m.id} m={m} accent={accent} config={config} data={data} name={name} instructor={instructor} mentions={mentions} />)}
     </div>
   );
 }
@@ -506,6 +508,14 @@ function StudentMessages({ config, data, update, asStudent }) {
       <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <GhostBtn accent={a} onClick={() => status("got_it")} label="Thumbs up"><ThumbsUp /></GhostBtn>
         <GhostBtn accent={a} href={schedulingLinkOf(config) || undefined} onClick={() => status("meeting")}>Make a meeting</GhostBtn>
+        {/* Andrew, 2026-12-08: "allow them to tag assignments ... in messages
+            or whatever." The pick writes the challenge's title into the
+            message, and a title in a message is drawn as a link to it. */}
+        <select value="" aria-label="Tag a challenge" onChange={e => { const t = e.target.value; if (t) setReply(r => (r.trim() ? r.trim() + " " : "") + t + " "); }}
+          style={{ minHeight: TAP, padding: "0 16px", borderRadius: 999, border: "1px solid " + BORDER_STRONG, background: SURFACE_CARD, fontFamily: F, fontSize: 15, fontWeight: 600, color: TEXT_PRIMARY, cursor: "pointer", maxWidth: 140 }}>
+          <option value="">Tag</option>
+          {assignmentsOf(config, data).filter(x => !isHidden(x)).map(x => <option key={x.id} value={x.title}>{x.title}</option>)}
+        </select>
       </div>
 
       {/* "I don't understand something" was a box here, and it is the

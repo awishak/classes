@@ -20,7 +20,7 @@ import { assignmentsOf } from "./profileTask.js";
 import { realStudents } from "./sections.js";
 import { rosterOf, nameShown, findStudent } from "./roster.js";
 import { owedOf, reportItems, isOverdue, donePatch, replyPatch, laterPatch, routePatch, plain } from "./owed.js";
-import { Linked } from "./linkText.jsx";
+import { Linked, mentionsOf } from "./linkText.jsx";
 import { Reopen } from "./Reopen.jsx";
 import { embedOf } from "./GradeView.jsx";
 import { NAV_CLASS } from "./TopNav.jsx";
@@ -137,6 +137,8 @@ export function Open({ item, feed, act, where, peek }) {
   const send = () => { if (draft.trim()) act(item, d => replyPatch(d, item, draft)); };
   const add = (words) => setDraft(d => (d.trim() ? d.trim() + " " : "") + words);
   const links = item.name ? linksOf(config, data) : null;
+  // A challenge named in the words is a highlighted link to it (linkText.jsx).
+  const mentions = mentionsOf(config, assignmentsOf(config, data), true);
   const asg = item.kind === "challenge" ? assignmentsOf(config, data).find(a => a.id === item.aid) : null;
   const student = item.name ? findStudent(rosterOf(config, data), item.name) : null;
   // A link in a bubble opens in the popup when its file can sit in a frame.
@@ -152,7 +154,7 @@ export function Open({ item, feed, act, where, peek }) {
           <div key={m.id} className={"ib-msg" + (m.mine ? " mine" : "")}>
             {!m.mine && item.name ? <button type="button" className="ib-face pt-focus" aria-label={nameShown(data, item.name)} onClick={() => peek(item)}><Face config={config} data={data} name={item.name} size={30} /></button> : null}
             <div className="ib-bub">
-              <p className="ib-words"><Linked text={m.text} onOpen={openLink} /></p>
+              <p className="ib-words"><Linked text={m.text} onOpen={openLink} mentions={mentions} /></p>
               <p className="ib-when">{fullWords(m.ts)}</p>
             </div>
           </div>
