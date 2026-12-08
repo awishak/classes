@@ -49,6 +49,17 @@ const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dateWords = (ts) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 // The inbox's own words for what a line is about.
 const kindWords = (item) => item.kind === "challenge" ? item.title : item.kind === "request" ? (item.bug ? "Bug" : "Request") : item.kind === "report" ? "Problem report" : "";
+// What waits in one item, a message at a time: a thread can hold several
+// unanswered messages sent on different days.
+const partsOf = (item) => {
+  const whole = [{ id: item.id, ts: item.ts, text: item.text }];
+  if (item.kind !== "thread") return whole;
+  const t = (item.thread || []).filter(m => !m.deleted);
+  let i = t.length;
+  while (i > 0 && t[i - 1].from === "student") i--;
+  const theirs = t.slice(i).filter(m => m.text);
+  return theirs.length ? theirs : whole;
+};
 // His four names, in his order.
 const ROWS = [["messages", "Messages"], ["grade", "Assignments"], ["bugs", "Bugs"], ["coming", "Things coming up"]];
 
@@ -113,6 +124,11 @@ function Waiting({ item, feed, act }) {
   useEffect(() => { if (whole && talk.current) talk.current.scrollTop = talk.current.scrollHeight; }, [whole]);
   const assignments = assignmentsOf(config, data);
   const mentions = mentionsOf(config, assignments, true, Date.now(), item.name ? (asg) => theirWork(config, data, asg, item.name) : null);
+  // What waits, a message at a time. A thread can hold several he has not
+  // answered, sent on different days; run together they read as one message
+  // repeating itself, which is what he asked about on 2026-12-08. Each is its
+  // own bubble with its date.
+  const parts = partsOf(item);
   const send = () => { if (draft.trim()) act(item, d => replyPatch(d, item, draft)); };
   return (
     <div className="ib-open td-open" ref={box}>
@@ -128,7 +144,16 @@ function Waiting({ item, feed, act }) {
             </div>
           ))}
         </div>
-      ) : <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} mentions={mentions} /></p></div>}
+      ) : (
+        <div className="td-words">
+          {parts.map(m => (
+            <div key={m.id} className="ib-bub">
+              {parts.length > 1 ? <p className="td-on"><Pill>{dateWords(m.ts)}</Pill></p> : null}
+              <p className="ib-words"><Linked text={m.text} mentions={mentions} /></p>
+            </div>
+          ))}
+        </div>
+      )}
       {item.name ? <textarea className="pt-field pt-focus ib-box td-box" value={draft} onChange={e => setDraft(e.target.value)} aria-label={"Reply to " + nameShown(data, item.name)}
         onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send(); }} /> : null}
       <div className="ib-acts">
@@ -246,7 +271,7 @@ export default function TodayPage() {
                       <Line key={item.id} feed={feed} open={open} onToggle={() => toggle(item.id)}
                         lead={item.name ? <button type="button" className="ib-face pt-focus" aria-label={nameShown(feed.data, item.name)} onClick={() => peek(item.classId, item.name)}><Face config={feed.config} data={feed.data} name={item.name} size={32} /></button> : null}
                         name={item.name ? nameShown(feed.data, item.name) : kindWords(item)}
-                  snip={open ? "" : String(item.text || "").replace(/\s+/g, " ").trim()}
+                  snip={open ? "" : String(partsOf(item).pop().text || "").replace(/\s+/g, " ").trim()}
                         pills={<>{item.name && kindWords(item) ? <Pill>{kindWords(item)}</Pill> : null}<Pill kind={isOverdue(item, now) ? "late" : ""}>{dateWords(item.since)}</Pill></>}>
                         <Waiting item={item} feed={feed} act={act} />
                       </Line>
@@ -334,7 +359,7 @@ const TODAY_CSS = `
 .td-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .td .td-open{padding-top:10px}
 .td .ib-item{scroll-margin-top:76px}
-.td-words{max-width:760px;max-height:240px;overflow:auto}
+.td-words{max-width:760px;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:1px}
 .td .td-box{min-height:72px}
 .td .td-talk{max-height:300px}
 .td .ib-when{opacity:1}
