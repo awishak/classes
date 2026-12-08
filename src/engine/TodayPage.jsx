@@ -24,9 +24,10 @@
 // Nothing here has rules of its own (today.js). The last column is the last
 // day on record before today, kept by api/today.js and its cron.
 
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { useFeeds, Open, INBOX_CSS } from "./InboxPage.jsx";
-import { isOverdue } from "./owed.js";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useFeeds, INBOX_CSS } from "./InboxPage.jsx";
+import { isOverdue, replyPatch, donePatch } from "./owed.js";
+import { Linked } from "./linkText.jsx";
 import { nameShown } from "./roster.js";
 import { useWorksheetSheets, withWorksheetSubmits } from "./worksheetSubmits.js";
 import { dayOf, countsOf, isBug, dayKey } from "./today.js";
@@ -81,6 +82,34 @@ function People({ names, feed, peek }) {
           <Face config={feed.config} data={feed.data} name={n} size={24} />{nameShown(feed.data, n).split(" ")[0]}
         </button>
       ))}
+    </div>
+  );
+}
+
+// An open message. Andrew, 2026-12-08, of the inbox's own panel here, which
+// opens on the whole conversation scrolled to its end: "when i open it up
+// it's all the way at the bottom? doesn't work make it easy to use." So this
+// is only what waits: what the student wrote since his last word, from its
+// first line, the box to answer in, and Send and Done right under it. The
+// rest of the conversation and the other presses are a button away, in the Inbox.
+function Waiting({ item, feed, act }) {
+  const [draft, setDraft] = useState("");
+  const box = useRef(null);
+  useEffect(() => {
+    const el = box.current && box.current.closest(".ib-item");
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: el.offsetHeight > window.innerHeight * 0.7 ? "start" : "nearest", behavior: "smooth" });
+  }, [item.id]);
+  const send = () => { if (draft.trim()) act(item, d => replyPatch(d, item, draft)); };
+  return (
+    <div className="ib-open td-open" ref={box}>
+      <div className="ib-bub td-words"><p className="ib-words"><Linked text={item.text} /></p></div>
+      {item.name ? <textarea className="pt-field pt-focus ib-box td-box" value={draft} onChange={e => setDraft(e.target.value)} aria-label={"Reply to " + nameShown(feed.data, item.name)}
+        onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send(); }} /> : null}
+      <div className="ib-acts">
+        {item.name ? <button type="button" className="pt-btn pt-focus" disabled={!draft.trim()} onClick={send}>Send</button> : null}
+        <button type="button" className="pt-chip pt-focus" onClick={() => act(item, d => donePatch(d, item))}>Done</button>
+        <Chip href="/inbox">Inbox</Chip>
+      </div>
     </div>
   );
 }
@@ -192,7 +221,7 @@ export default function TodayPage() {
                         name={item.name ? nameShown(feed.data, item.name) : kindWords(item)}
                   snip={open ? "" : String(item.text || "").replace(/\s+/g, " ").trim()}
                         pills={<>{item.name && kindWords(item) ? <Pill>{kindWords(item)}</Pill> : null}<Pill kind={isOverdue(item, now) ? "late" : ""}>{dateWords(item.since)}</Pill></>}>
-                        <Open item={item} feed={feed} act={act} where="msg" peek={(it, work) => peek(it.classId, it.name, work)} />
+                        <Waiting item={item} feed={feed} act={act} />
                       </Line>
                     );
                   }) : null}
@@ -277,8 +306,9 @@ const TODAY_CSS = `
 .td-snip{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:400;color:var(--text-primary)}
 .td-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .td .td-open{padding-top:10px}
-.td .ib-when{opacity:1}
-.td .ib-about,.td .ib-about span{color:var(--text-primary)}
+.td .ib-item{scroll-margin-top:76px}
+.td-words{max-width:760px;max-height:240px;overflow:auto}
+.td .td-box{min-height:72px}
 .td-inbar{max-width:420px}
 .td-people{display:flex;gap:6px;flex-wrap:wrap}
 .pt-root .td-who{min-height:34px;padding:0 12px 0 5px;font-size:14px;cursor:pointer}
