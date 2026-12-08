@@ -9,7 +9,7 @@ export const PLAN_KEYS = new Set([
   "roomGround", "seedVersion", "athSeats", "commentDrafts", "gradeBoard", "triviaPool",
   "headlineCategories", "instructorCard", "courseTitle", "assignmentsBlurb", "leaderboardExplain",
   "scheduleDocUrl", "gameLinks", "profileTaskOff", "portedFrom", "pins", "attendance", "students",
-  "inboxSeen", "inboxDone", "inboxLater", "inboxRoute", "worksheetsOpen", "sitdownRoles", "gradingIdeas", "decisions", "cultureAssigned", "cultureSuggested", "finalInterests",
+  "inboxSeen", "inboxDone", "inboxLater", "inboxRoute", "worksheetsOpen", "sitdownRoles", "gradingIdeas", "decisions", "cultureAssigned", "cultureSuggested", "finalInterests", "todayLog",
 ]);
 export const PLAN_SUFFIX = "-plan";
 export const splitParts = (obj) => {

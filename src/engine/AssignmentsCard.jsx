@@ -76,7 +76,7 @@ const logOf = (data, aid, name) => alive(data?.assignmentLog?.[aid]?.[name]);
 const lastOf = (log, type) => { for (let i = log.length - 1; i >= 0; i--) if (log[i].type === type) return log[i]; return null; };
 const currentGrade = (log) => lastOf(log, "grade");
 // A regrade request puts the work back in the queue.
-const needsGrade = (log) => { const s = [lastOf(log, "submission"), lastOf(log, "regrade")].filter(Boolean).sort((x, y) => y.ts - x.ts)[0]; const g = lastOf(log, "grade"); return !!s && (!g || s.ts > g.ts); };
+export const needsGrade = (log) => { const s = [lastOf(log, "submission"), lastOf(log, "regrade")].filter(Boolean).sort((x, y) => y.ts - x.ts)[0]; const g = lastOf(log, "grade"); return !!s && (!g || s.ts > g.ts); };
 
 // Weighted current grade for a student: weighted average (0-100) over graded
 // assignments only. Returns { pct, rows }. pct is null if nothing graded yet.
@@ -211,7 +211,7 @@ export const appreciatePatch = (data, aid, name, eid, actor) => {
 // was the Submit press, said to leave the grade. Without this the count never drops,
 // because a grade that does not change is not sent again. A card that was
 // moved still counts until the new grade is released.
-const lookedAt = (data, aid, name, log) => {
+export const lookedAt = (data, aid, name, log) => {
   const card = boardOf(data, aid).cards?.[name], g = lastOf(log, "grade"), s = lastOf(log, "submission");
   if (!card?.bucket || !g || !s || regradePending(log)) return false;
   return (card.at || 0) > s.ts && cardLetter(card, bucketOf(card.bucket)) === g.letter;

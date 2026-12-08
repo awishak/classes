@@ -25,6 +25,7 @@ import { TriviaPresenter as EnginePresenter } from "./engine/GameSystem.jsx";
 import RepoPage from "./engine/RepoPage.jsx";
 import GradesPortal from "./engine/GradesPortal.jsx";
 import InboxPage from "./engine/InboxPage.jsx";
+import TodayPage from "./engine/TodayPage.jsx";
 
 // An address that moved. The browser goes on to the new one, with no entry
 // left behind for the back button to land on.
@@ -275,6 +276,15 @@ export default function App() {
     return (
       <InstructorGate what="Messages">
         <InstructorBar always><DigestPage /></InstructorBar>
+      </InstructorGate>
+    );
+  }
+
+  // The daily check: messages, assignments, bugs and what is coming up, every class.
+  if (path === "/today" || path === "/today/") {
+    return (
+      <InstructorGate what="Today">
+        <TodayPage />
       </InstructorGate>
     );
   }
