@@ -8,3 +8,6 @@ dist
 
 # Instructor-only readouts about named students. The repo is public; these never go in.
 private
+
+# The daily check's counts for the server, bundled at build time (npm run today-core).
+api/_today-core.js

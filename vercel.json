@@ -6,6 +6,7 @@
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "crons": [
-    { "path": "/api/digest", "schedule": "0 14 * * 1-5" }
+    { "path": "/api/digest", "schedule": "0 14 * * 1-5" },
+    { "path": "/api/today", "schedule": "0 13 * * *" }
   ]
 }
