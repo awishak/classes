@@ -83,7 +83,11 @@ const CSS = `
 .xb label.f{display:block;margin-bottom:14px}
 .xb label.f > span{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
 .xb div.f{display:block;margin-bottom:14px}
-.xb div.f > span{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.xb .mkh{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px}
+.xb .mkh > span{font-size:15px;font-weight:600;color:var(--ink)}
+.xb .mkh .tb{margin-bottom:0}
+.xb .mkh .tb .btn{min-height:32px;padding:3px 10px}
+.xb .mkh .tb select{min-height:32px;padding:3px 8px;font-size:14px}
 .xb label.f > span em{font-style:normal;font-weight:500;color:var(--ink3)}
 .xb label.f > span em.over{color:var(--late)}
 .xb input[type=text],.xb input[type=url],.xb textarea,.xb select{width:100%;font-size:16px;line-height:1.4;color:var(--ink);background:var(--card);border:1.5px solid var(--lst);border-radius:12px;padding:10px 13px;min-height:44px}
@@ -327,17 +331,25 @@ function ImageFields({ classId, as, url, alt, credit, cap, set, keys = ["url", "
 // cards or when it's the photo & scroll)." The marks were already drawn in
 // most of these blocks; nothing in their forms wrote them. Defined here and
 // handed to forms.jsx whole, so the box is the same box on every key press.
+// With nothing selected, Bold, Italic and a source link take the word the
+// cursor is in, so a student does not have to drag over it first.
+const WORD = "[\\p{L}\\p{N}'\u2019-]";
+const wordAt = (t, a, z) => {
+  if (a !== z) return [a, z];
+  const l = t.slice(0, a).match(new RegExp(WORD + "+$", "u")), r = t.slice(a).match(new RegExp("^" + WORD + "+", "u"));
+  return [a - (l ? l[0].length : 0), z + (r ? r[0].length : 0)];
+};
 function Marks({ label, value, onChange, rows = 3, sources, onNewSource }) {
   const ref = useRef(null);
   const wrap = (before, after) => {
     const el = ref.current; if (!el) return;
-    const a = el.selectionStart, z = el.selectionEnd, t = value || "";
+    const t = value || "", [a, z] = wordAt(t, el.selectionStart, el.selectionEnd);
     const mid = t.slice(a, z) || "words";
     onChange(t.slice(0, a) + before + mid + after + t.slice(z));
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + before.length, a + before.length + mid.length); });
   };
   const keys = (e) => { if (!(e.metaKey || e.ctrlKey)) return; const k = e.key.toLowerCase(); if (k === "b") { e.preventDefault(); wrap("**", "**"); } if (k === "i") { e.preventDefault(); wrap("_", "_"); } };
-  return <div className="f"><span>{label}</span>
+  return <div className="f"><div className="mkh"><span>{label}</span>
     <div className="tb">
       <button type="button" className="btn ghost sm" title="Command B" onClick={() => wrap("**", "**")}><b>Bold</b></button>
       <button type="button" className="btn ghost sm" title="Command I" onClick={() => wrap("_", "_")}><i>Italic</i></button>
@@ -346,7 +358,7 @@ function Marks({ label, value, onChange, rows = 3, sources, onNewSource }) {
         {(sources || []).filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 40)}{s.year ? " " + s.year : ""}</option>)}
         <option value="+">Add a new source</option>
       </select>
-    </div>
+    </div></div>
     <textarea ref={ref} rows={rows} value={value || ""} aria-label={label} onChange={e => onChange(e.target.value)} onKeyDown={keys} />
   </div>;
 }
@@ -355,7 +367,7 @@ function TextEditor({ b, set, sources, onNewSource }) {
   const ref = useRef(null);
   const wrap = (before, after) => {
     const el = ref.current; if (!el) return;
-    const a = el.selectionStart, z = el.selectionEnd, t = b.text || "";
+    const t = b.text || "", [a, z] = wordAt(t, el.selectionStart, el.selectionEnd);
     const mid = t.slice(a, z) || "words";
     set({ text: t.slice(0, a) + before + mid + after + t.slice(z) });
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + before.length, a + before.length + mid.length); });
