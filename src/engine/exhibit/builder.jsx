@@ -82,6 +82,8 @@ const CSS = `
 .xb p.say{margin:0 0 14px;color:var(--ink2);font-size:16px}
 .xb label.f{display:block;margin-bottom:14px}
 .xb label.f > span{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.xb div.f{display:block;margin-bottom:14px}
+.xb div.f > span{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
 .xb label.f > span em{font-style:normal;font-weight:500;color:var(--ink3)}
 .xb label.f > span em.over{color:var(--late)}
 .xb input[type=text],.xb input[type=url],.xb textarea,.xb select{width:100%;font-size:16px;line-height:1.4;color:var(--ink);background:var(--card);border:1.5px solid var(--lst);border-radius:12px;padding:10px 13px;min-height:44px}
@@ -319,6 +321,36 @@ function ImageFields({ classId, as, url, alt, credit, cap, set, keys = ["url", "
   </>;
 }
 
+// A box of words in any block, with the text block's Bold, Italic and source
+// link over it. A student in COMM 118, 2026-12-07: "is there any way that we
+// can hyperlink things that aren't simply in the text boxes (ex: on the flip
+// cards or when it's the photo & scroll)." The marks were already drawn in
+// most of these blocks; nothing in their forms wrote them. Defined here and
+// handed to forms.jsx whole, so the box is the same box on every key press.
+function Marks({ label, value, onChange, rows = 3, sources, onNewSource }) {
+  const ref = useRef(null);
+  const wrap = (before, after) => {
+    const el = ref.current; if (!el) return;
+    const a = el.selectionStart, z = el.selectionEnd, t = value || "";
+    const mid = t.slice(a, z) || "words";
+    onChange(t.slice(0, a) + before + mid + after + t.slice(z));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + before.length, a + before.length + mid.length); });
+  };
+  const keys = (e) => { if (!(e.metaKey || e.ctrlKey)) return; const k = e.key.toLowerCase(); if (k === "b") { e.preventDefault(); wrap("**", "**"); } if (k === "i") { e.preventDefault(); wrap("_", "_"); } };
+  return <div className="f"><span>{label}</span>
+    <div className="tb">
+      <button type="button" className="btn ghost sm" title="Command B" onClick={() => wrap("**", "**")}><b>Bold</b></button>
+      <button type="button" className="btn ghost sm" title="Command I" onClick={() => wrap("_", "_")}><i>Italic</i></button>
+      <select value="" aria-label="Link the selected words to a source" onChange={e => { const v = e.target.value; if (v === "+") onNewSource(); else if (v) wrap("[[" + v + "|", "]]"); }}>
+        <option value="">Link words to a source</option>
+        {(sources || []).filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 40)}{s.year ? " " + s.year : ""}</option>)}
+        <option value="+">Add a new source</option>
+      </select>
+    </div>
+    <textarea ref={ref} rows={rows} value={value || ""} aria-label={label} onChange={e => onChange(e.target.value)} onKeyDown={keys} />
+  </div>;
+}
+
 function TextEditor({ b, set, sources, onNewSource }) {
   const ref = useRef(null);
   const wrap = (before, after) => {
@@ -382,7 +414,7 @@ function MapEditor({ b, set }) {
 function BlockEditor({ b, set, sources, classId, as, onNewSource }) {
   const toast = useContext(Toast);
   const SourcePick = ({ k = "source" }) => <label className="f"><span>Source</span><select value={b[k] || ""} onChange={e => (e.target.value === "+" ? onNewSource() : set({ [k]: e.target.value }))}><option value="">None</option>{sources.filter(s => s.title || s.author).map(s => <option key={s.id} value={s.id}>{(s.author || s.title).slice(0, 50)}</option>)}<option value="+">Add a new source</option></select></label>;
-  if (EXTRA_FORMS.includes(b.t)) return <ExtraEditor b={b} set={set} sources={sources} classId={classId} as={as} onNewSource={onNewSource} kit={{ F, Upload, ImageFields, AUD, GLYPH, toast }} />;
+  if (EXTRA_FORMS.includes(b.t)) return <ExtraEditor b={b} set={set} sources={sources} classId={classId} as={as} onNewSource={onNewSource} kit={{ F, Marks, Upload, ImageFields, AUD, GLYPH, toast }} />;
   if (b.t === "text") return <TextEditor b={b} set={set} sources={sources} onNewSource={onNewSource} />;
   if (b.t === "heading") return <F label="Heading" value={b.text} onChange={v => set({ text: v })} />;
   if (b.t === "quote") return <><F label="The quote" area value={b.text} onChange={v => set({ text: v })} /><F label="Who said the quote" value={b.who} onChange={v => set({ who: v })} /></>;

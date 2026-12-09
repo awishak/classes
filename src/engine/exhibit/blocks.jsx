@@ -18,6 +18,7 @@
 // Nothing is imported from reader.jsx: the reader hands each block a kit (x)
 // with the pieces it already has, so the two files never wait on each other.
 //   x.rich(text)   paragraphs with bold, italic, source links and notes
+//   x.line(text)   the same marks with no paragraphs, for the back of a flip card
 //   x.sl(id)       a source's name as a link that opens the source, or null
 //   x.src(url)     an address this page will show, or ""
 //   x.Fig, x.AudioClip, x.Icon   the reader's own
@@ -383,7 +384,7 @@ function FlipCard({ c, k, pics, auto, x }) {
         <span className="t">{c.front}</span>
         <span className="turn">{x.Icon.lr()} Turn over</span>
       </span>
-      <span className="face back" aria-hidden={!on}><span>{c.back}</span></span>
+      <span className="face back" aria-hidden={!on}><span>{x.line ? x.line(c.back) : c.back}</span></span>
     </button>
   </div>;
 }

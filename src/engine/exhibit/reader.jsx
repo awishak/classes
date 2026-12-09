@@ -560,7 +560,7 @@ export function Block({ b, first, sources, onSource, open, wrap, still, ctx }) {
   const nameOf = (id) => { const s = sources.find(x => x.id === id); return s ? [s.author, s.year].filter(Boolean).join(", ") || s.title || "Source" : ""; };
   const zoom = useContext(Zoom);
   // What blocks.jsx is handed, so that file imports nothing from this one.
-  const kit = { still, ctx, zoom, src: srcUrl, Fig, AudioClip, Icon, sl: (id) => sl(id, nameOf(id)), rich: (text) => paras(text).map((p, i) => <p key={i}>{inline(p, onSource, open)}</p>) };
+  const kit = { still, ctx, zoom, src: srcUrl, Fig, AudioClip, Icon, sl: (id) => sl(id, nameOf(id)), rich: (text) => paras(text).map((p, i) => <p key={i}>{inline(p, onSource, open)}</p>), line: (text) => inline(text, onSource, open) };
   if (isExtra(b.t)) return <Extra b={b} x={kit} />;
   // In the builder an empty block still shows where the block sits.
   const bare = { text: !String(b.text || "").trim(), heading: !String(b.text || "").trim(), quote: !String(b.text || "").trim(), number: !b.n && !b.w, concept: !b.name && !b.def, timeline: !(b.rows || []).some(r => r.when || r.title || r.text) }[b.t];

@@ -10,7 +10,7 @@
 //   - A filter card's labels are pressed from the labels already in use.
 //
 // builder.jsx hands this file its own pieces (kit), so the two never import
-// each other: F, Upload, ImageFields, AUD, GLYPH, toast.
+// each other: F, Marks, Upload, ImageFields, AUD, GLYPH, toast.
 
 import { CHARTS, MAX_CARDS, chartRows, tableOf, tagsOf, numOf } from "./model.js";
 import { clearVotes } from "./client.js";
@@ -22,7 +22,8 @@ const TWO = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 };
 export const EXTRA_FORMS = ["divider", "person", "chart", "table", "guess", "flip", "tap", "cards", "more", "views", "scroll", "quizplus", "poll"];
 
 export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) {
-  const { F, Upload, ImageFields, AUD, GLYPH, toast } = kit;
+  const { F, Marks, Upload, ImageFields, AUD, GLYPH, toast } = kit;
+  const M = { sources, onNewSource };   // what a box with Bold, Italic and the source link needs
   const named = sources.filter(s => s.title || s.author);
   const Source = ({ value, onPick, must }) => <>
     <label className="f"><span>Source</span><select value={value || ""} onChange={e => (e.target.value === "+" ? onNewSource() : onPick(e.target.value))}>
@@ -105,7 +106,7 @@ export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) 
     {has(b.real) && !Number.isFinite(numOf(b.real)) && <p className="err">The answer has to be a number.</p>}
     <div style={TWO}><F label="Lowest guess" value={b.min} onChange={v => set({ min: v })} /><F label="Highest guess" value={b.max} onChange={v => set({ max: v })} /></div>
     {Units()}
-    <F label="What the reader sees after guessing" area value={b.ans} onChange={v => set({ ans: v })} />
+    <Marks {...M} label="What the reader sees after guessing" value={b.ans} onChange={v => set({ ans: v })} />
     {Source({ value: b.source, onPick: v => set({ source: v }) })}
   </>;
 
@@ -114,7 +115,7 @@ export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) 
     <label className="f" style={CHECK}><input type="checkbox" checked={!!b.auto} onChange={e => set({ auto: e.target.checked })} /> Cards turn over when the reader scrolls to them</label>
     {Rows({ k: "cards", one: "Card", min: 1, max: MAX_CARDS, blank: { front: "", back: "", url: "", alt: "", credit: "" }, children: (c, i, p) => <>
       <F label="Front" value={c.front} onChange={v => p({ front: v })} placeholder="A question, a name or a term" />
-      <F label="Back" area value={c.back} onChange={v => p({ back: v })} />
+      <Marks {...M} label="Back" value={c.back} onChange={v => p({ back: v })} />
       {b.pics && <ImageFields classId={classId} as={as} url={c.url} alt={c.alt} credit={c.credit} noCap set={p} />}
     </> })}
   </>;
@@ -134,7 +135,7 @@ export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) 
       <p className="say">Give each card a label or two. The labels become buttons, and a reader presses one to see only those cards.</p>
       {Rows({ k: "cards", one: "Card", min: 1, max: 24, blank: { title: "", text: "", tags: "" }, children: (c, i, p) => { const mine = tagsOf(c.tags); return <>
         <F label="Title" value={c.title} onChange={v => p({ title: v })} />
-        <F label="Text" area rows={2} value={c.text} onChange={v => p({ text: v })} />
+        <Marks {...M} label="Text" rows={2} value={c.text} onChange={v => p({ text: v })} />
         <F label="Labels" value={c.tags} onChange={v => p({ tags: v })} placeholder="Housing, Money" hint="a comma between labels" />
         {all.length > 0 && <div className="ptabs">{all.map(t => <button type="button" key={t} aria-current={mine.includes(t)} onClick={() => p({ tags: (mine.includes(t) ? mine.filter(x => x !== t) : [...mine, t]).join(", ") })}>{t}</button>)}</div>}
       </>; } })}
@@ -143,14 +144,14 @@ export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) 
 
   if (b.t === "more") return <>{Rows({ k: "rows", one: "Expander", min: 1, max: MAX_CARDS, blank: { title: "", text: "" }, children: (r, i, p) => <>
     <F label="The line the reader presses" value={r.title} onChange={v => p({ title: v })} />
-    <F label="What opens underneath" area rows={4} value={r.text} onChange={v => p({ text: v })} />
+    <Marks {...M} label="What opens underneath" rows={4} value={r.text} onChange={v => p({ text: v })} />
   </> })}</>;
 
   if (b.t === "views") return <>
     <p className="say">Two or three takes on one thing: two sides of an argument, then and now, three people on one question. The reader presses a button to change views.</p>
     {Rows({ k: "tabs", one: "View", min: 2, max: 3, blank: { name: "", text: "", url: "", alt: "", credit: "" }, children: (t, i, p) => <>
       <F label="Name on the button" value={t.name} onChange={v => p({ name: v })} placeholder={i === 0 ? "For" : i === 1 ? "Against" : ""} />
-      <F label="Text" area rows={4} value={t.text} onChange={v => p({ text: v })} />
+      <Marks {...M} label="Text" rows={4} value={t.text} onChange={v => p({ text: v })} />
       <ImageFields classId={classId} as={as} url={t.url} alt={t.alt} credit={t.credit} noCap set={p} />
     </> })}
   </>;
@@ -158,7 +159,7 @@ export function ExtraEditor({ b, set, sources, classId, as, onNewSource, kit }) 
   if (b.t === "scroll") return <>
     <p className="say">Each step is a picture and a few sentences. As the reader scrolls, the sentences pass and the picture changes. A step with no picture keeps the last picture.</p>
     {Rows({ k: "steps", one: "Step", min: 1, max: 8, blank: { url: "", alt: "", credit: "", text: "" }, children: (s, i, p) => <>
-      <F label="What the reader reads at this step" area rows={3} value={s.text} onChange={v => p({ text: v })} />
+      <Marks {...M} label="What the reader reads at this step" rows={3} value={s.text} onChange={v => p({ text: v })} />
       <ImageFields classId={classId} as={as} url={s.url} alt={s.alt} credit={s.credit} noCap set={p} />
     </> })}
   </>;
