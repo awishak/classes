@@ -220,7 +220,7 @@ const blockWords = (b) => {
   if (b.t === "timeline") return (b.rows || []).reduce((n, r) => n + words(r.title) + words(r.text), 0);
   const sum = (list, ...keys) => (list || []).reduce((n, x) => n + keys.reduce((m, k) => m + words(plain(x[k])), 0), 0);
   if (b.t === "person") return words(b.text);
-  if (b.t === "guess") return words(b.q) + words(b.ans);
+  if (b.t === "guess") return words(b.q) + words(plain(b.ans));
   if (b.t === "flip") return sum(b.cards, "front", "back");
   if (b.t === "tap") return sum(b.cards, "text");
   if (b.t === "cards") return sum(b.cards, "title", "text");

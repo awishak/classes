@@ -27,7 +27,7 @@
 //   x.ctx          { id, cls, scrollEl } of the exhibit on screen
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { blockName, blockFilled, chartRows, tableOf, tagsOf, numOf } from "./model.js";
+import { blockName, blockFilled, chartRows, tableOf, tagsOf, numOf, plain } from "./model.js";
 
 export const MORE_CSS = `
 .xr{--stick:76px;--c0:var(--accent);--c1:var(--pop);--c2:var(--ink);--c3:color-mix(in srgb,var(--accent) 50%,var(--paper));--c4:color-mix(in srgb,var(--ink) 42%,var(--paper));--c5:color-mix(in srgb,var(--pop) 50%,var(--paper))}
@@ -384,7 +384,7 @@ function FlipCard({ c, k, pics, auto, x }) {
         <span className="t">{c.front}</span>
         <span className="turn">{x.Icon.lr()} Turn over</span>
       </span>
-      <span className="face back" aria-hidden={!on}><span>{x.line ? x.line(c.back) : c.back}</span></span>
+      <span className="face back" aria-hidden={!on}><span>{on && x.line ? x.line(c.back) : plain(c.back)}</span></span>
     </button>
   </div>;
 }
