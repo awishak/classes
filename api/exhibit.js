@@ -199,6 +199,22 @@ async function fileHandIn(cls, makers, handed, handedFirst) {
   const back = r.ok ? await r.json().catch(() => []) : [];
   return Array.isArray(back) && back.length === rows.length;
 }
+// Submit, at the top right of the builder, 2026-12-10: the final's own
+// hand-in, one row a maker under "final-submit" (handKey reads it for the
+// challenge `final`). Unsubmit clears submitted_at and keeps the first time,
+// so the challenge goes back on the to-do list.
+export const FINAL_SHEET = "final-submit";
+async function fileFinal(cls, makers, final, finalFirst) {
+  const at = "/rest/v1/worksheet_sheets";
+  if (!final) {
+    const r = await fetch(`${SUPABASE_URL}${at}?worksheet_key=eq.${FINAL_SHEET}&group_key=eq.${encodeURIComponent(cls)}&viewer_id=in.(${makers.map(m => '"' + m.replace(/"/g, "") + '"').map(encodeURIComponent).join(",")})`, { method: "PATCH", headers: { ...serviceHeaders(), Prefer: "return=representation" }, body: JSON.stringify({ submitted_at: null }) });
+    return r.ok;
+  }
+  const rows = makers.map(m => ({ worksheet_key: FINAL_SHEET, group_key: cls, viewer_id: m, submitted_at: new Date(final).toISOString(), first_submitted_at: new Date(finalFirst || final).toISOString() }));
+  const r = await fetch(`${SUPABASE_URL}${at}?on_conflict=worksheet_key,group_key,viewer_id`, { method: "POST", headers: { ...serviceHeaders(), Prefer: "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(rows) });
+  const back = r.ok ? await r.json().catch(() => []) : [];
+  return Array.isArray(back) && back.length === rows.length;
+}
 // The model that writes the TA feedback. A model this key cannot reach is
 // marked `gone`, and writeRead tries the next one.
 async function askClaude(model, system, user) {
@@ -236,7 +252,7 @@ const lockOf = (state, id, now = Date.now()) => lockedAt(now, { due: FINAL_DUE, 
 const cardOf = (doc, cls, full) => ({
   id: doc.id, cls, headline: doc.headline || "", summary: doc.summary || "", names: doc.names || [], way: doc.way, area: doc.area || "",
   cover: doc.cover || {}, pal: doc.pal, type: doc.type, updated: doc.updated,
-  ...(full ? { makers: doc.makers, staff: !!doc.staff, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), tally: tallyOf(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", film: doc.way === "film" ? { url: String(doc.film?.url || ""), audio: String(doc.film?.audio || ""), text: String(doc.film?.text || "") } : null, handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
+  ...(full ? { makers: doc.makers, staff: !!doc.staff, preview: doc.preview, wayLog: doc.wayLog || [], memos: (doc.memos || []).filter(m => m && !m.gone && m.text).map(m => ({ id: m.id, by: m.by || "", text: m.text, done: !!m.done, at: m.at || 0 })), outline: outlineDone(doc), words: wordCount(doc), tally: tallyOf(doc), list: checklist(doc, cls), pages: (doc.pages || []).map(p => ({ name: p.name, plan: p.plan, blocks: (p.blocks || []).length })), who: doc.who || "", film: doc.way === "film" ? { url: String(doc.film?.url || ""), audio: String(doc.film?.audio || ""), text: String(doc.film?.text || "") } : null, handed: doc.handed || 0, handedFirst: doc.handedFirst || 0, final: doc.final || 0, finalFirst: doc.finalFirst || 0, topic: doc.topic || null, part: doc.part || "", asks: Object.fromEntries(Object.entries(doc).filter(([k, v]) => k.startsWith("q_") && String(v || "").trim())) } : {}),
 });
 
 async function listDocs(cls) {
@@ -508,6 +524,10 @@ export default async function handler(req, res) {
     if ((incoming.at?.handed || 0) > (server.at?.handed || 0) && incoming.handed) merged.handed = Date.now();
     else merged.handed = server.handed;
     merged.handedFirst = server.handedFirst || merged.handed;
+    // Submit and Unsubmit, top right of the builder: a newer press comes in as a newer `at.final`; the time is set here, and Unsubmit sets none. Nothing locks on a submit.
+    if ((incoming.at?.final || 0) > (server.at?.final || 0)) merged.final = incoming.final ? Date.now() : 0;
+    else merged.final = server.final || 0;
+    merged.finalFirst = server.finalFirst || merged.final || 0;
     merged.rev = (server.rev || 0) + 1;
     merged.updated = Date.now();
     const text = JSON.stringify(merged);
@@ -515,9 +535,10 @@ export default async function handler(req, res) {
     if (!(await writeJson(fileFor(cls, id), merged))) return res.status(502).json({ ok: false, error: "The project did not save." });
     // A new submit is filed for the challenge too. The project is saved either way; `filed` false means the row did not write; scripts/final-pre-handins.mjs files what is missing.
     const filed = merged.handed && merged.handed !== server.handed && !merged.staff ? await fileHandIn(cls, makers, merged.handed, merged.handedFirst).catch(() => false) : true;
+    const filedFinal = merged.final !== (server.final || 0) && !merged.staff ? await fileFinal(cls, makers, merged.final, merged.finalFirst).catch(() => false) : true;
     // The whole file goes back only when a partner's work came in with it.
     const moved = (server.rev || 0) !== (incoming.rev || 0);
-    return res.status(200).json({ ok: true, rev: merged.rev, handed: merged.handed || 0, handedFirst: merged.handedFirst || 0, filed, doc: moved ? merged : undefined });
+    return res.status(200).json({ ok: true, rev: merged.rev, handed: merged.handed || 0, handedFirst: merged.handedFirst || 0, final: merged.final || 0, finalFirst: merged.finalFirst || 0, filed, filedFinal, doc: moved ? merged : undefined });
   }
 
   return res.status(400).json({ ok: false, error: "Nothing to do." });

@@ -46,7 +46,9 @@ export const worksheetOf = (asg, config) => {
 // not read as the final turned in. api/exhibit.js files those rows under
 // "final-pre". Andrew, 2026-12-03, of pre-production: "once completed, remove
 // from their task list."
-export const handKey = (asg, ws) => (ws.key === "final-project" ? (asg?.id === "final-pre" ? "final-pre" : "") : ws.key);
+// The final itself reads the builder's Submit button, filed under
+// "final-submit" (2026-12-10); Unsubmit empties the row's time.
+export const handKey = (asg, ws) => (ws.key === "final-project" ? (asg?.id === "final-pre" ? "final-pre" : asg?.id === "final" ? "final-submit" : "") : ws.key);
 
 const alive = (log) => (log || []).filter(e => !e.deleted);
 

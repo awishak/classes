@@ -356,7 +356,7 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
           {c.film?.audio && reads[c.id]?.heard?.text && <span className="pt-text"><b>Audio file, transcribed.</b> {reads[c.id].heard.text}</span>}
           {c.film?.text && <span className="pt-text" style={{ whiteSpace: "pre-wrap" }}><b>Transcript or description.</b> {c.film.text}</span>}
           {asksOf(c.cls).filter(([k]) => c.asks?.["q_" + k]).map(([k, say]) => <span className="pt-text" key={k}><b>{say}</b> {c.asks["q_" + k]}</span>)}
-          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."}</span>
+          <span className="pt-text">Pre-production {c.outline ? "done" : "not done yet"}{(c.pages || []).some(p => p.name) ? ": " + (c.pages || []).filter(p => p.name).map(p => p.name + " (" + (p.blocks === 1 ? "1 block" : (p.blocks || 0) + " blocks") + ")").join(", ") : ""}. {c.handed ? "Submitted " + stamp(c.handed) + (c.handedFirst && c.handedFirst !== c.handed ? ", first submitted " + stamp(c.handedFirst) : "") + "." : "Not submitted."} {c.final ? "Final submitted " + stamp(c.final) + (c.finalFirst && c.finalFirst !== c.final ? ", first submitted " + stamp(c.finalFirst) : "") + "." : past ? "Final not submitted. The lock took the page as it stood." : "Final not submitted."}</span>
           <span className="pt-text">Checklist {list.length - miss.length} of {list.length}{miss.length ? ". Still missing: " + miss.map(l => l.say + (l.need > 1 ? ` (${l.have} of ${l.need})` : "")).join("; ") : ""}.</span>
           {(c.wayLog || []).map((w, i) => <span className="pt-text" key={i}><b>Changed kind.</b> From {WAY_SAY[w.from] || w.from} to {WAY_SAY[w.to] || w.to}, {stamp(w.at)}{w.by ? ", by " + w.by : ""}.{w.why ? " Their reason: " + w.why : ""}</span>)}
           {showWho && c.who && <span className="pt-text"><b>Who did what.</b> {c.who}</span>}
@@ -434,6 +434,10 @@ export function ExhibitReview({ config, roster = [], pages = [] }) {
 }
 
 const RULES = [
+  // Andrew, 2026-12-09: a running list of changes on every tool, newest first.
+  ["Updates", [
+    "December 10. The builder has a Submit button at the top right. A press asks the student to confirm, in your words, and the same button then reads Unsubmit beside the time. Nothing locks on a submit. Each team's row on the review page says whether the final is submitted.",
+  ]],
   ["What a project is", [
     "One of three things: an exhibit built on the page, a film linked from YouTube, Vimeo or Google Drive, or one .html file the student made.",
     "A film project can hold a link to the film, a transcript or long description written in a box, and an uploaded audio file. The student can do any and all of the three, and the builder says so. The checklist counts the film as there with any one of them, and asks for captions only when a film is linked. The project page shows the film, then the audio, then the words.",
@@ -467,6 +471,7 @@ const RULES = [
     "The card sits at the top of the builder on every step, with a Hide button. The TA feedback written for the instructor and the reasons for the marks are never on the card.",
   ]],
   ["Saving and the deadline", [
+    "Submit is a button at the top right of the builder, in both classes, once the rest of the builder is open for a team. A press asks: \"Are you sure? You can always unsubmit, but whatever is on this page at the deadline will be your submission.\" Submit sends it, Keep working does not. The server writes the time and one submit covers both partners. Nothing locks: the team can keep building, and the lock takes the page as it stands. After a submit the button reads Unsubmit, beside the time, and one press takes the submit back. A submit marks the Final challenge as turned in for every maker, so it leaves their to-do list and counts on To Grade; Unsubmit puts it back. The review page says Final submitted with the time, or Final not submitted. A team that never presses Submit has still turned in what is on the page at the lock.",
     "The final itself has no hand-in button. The builder saves about a second after each change.",
     "When two partners edit at once, each save is merged with the other: the newer copy of each block, page and source wins, and a deleted thing stays deleted.",
     "At 11:59 PM on Friday, December 11, the server stops taking saves and uploads. What is there is the final.",

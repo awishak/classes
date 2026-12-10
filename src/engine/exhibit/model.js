@@ -442,7 +442,7 @@ export function mergeDocs(server, incoming) {
 
 /** What a reader gets: the file without the makers' private parts. */
 export function publicDoc(doc) {
-  const { who, preview, makers, gone, at, topic, part, handed, handedFirst, memos, memosAt, wayLog, wayWhy, ...rest } = doc || {};
+  const { who, preview, makers, gone, at, topic, part, handed, handedFirst, final, finalFirst, memos, memosAt, wayLog, wayWhy, ...rest } = doc || {};
   for (const k of Object.keys(rest)) if (k.startsWith("q_")) delete rest[k];
   return rest;
 }

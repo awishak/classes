@@ -548,3 +548,35 @@ Claude's memory, `final-pre-review`); the ones that set a rule are quoted in
   40 to 50 seconds a team. `fetch-state.mjs` and `show.mjs` in the same folder
   bring the bucket's feedback and his calls down and print where each team
   stands. The wording of the two presses and their status lines is Claude's.
+
+## Submit, top right (10 December)
+
+His ask: "add a submit button to final project for COMM 3 and COMM 118. top
+right? make sure they can press it and then press, are you sure? you can
+always unsubmit, btu whatever is on this page at the deadline will be your
+sibmission." He said yes to three things: a team keeps editing while
+submitted, a submit marks the Final challenge turned in and Unsubmit puts it
+back, and a team that never presses has still turned in what is there at the
+lock.
+
+- **Builder.** Submit sits in the top row beside Guide and Notes once the full
+  builder is open (`full`) and the project is not locked. The confirm box
+  holds his sentence with Submit and Keep working. After a submit: a green
+  pill with the time, and Unsubmit, which asks nothing.
+- **File.** `final` (the server's time, 0 after Unsubmit) and `finalFirst` on
+  the project file, set in `op: "save"` when `at.final` is newer, the way
+  `handed` is. Both stay off the public page (`publicDoc`).
+- **Challenge.** `fileFinal` in api/exhibit.js writes one `worksheet_sheets`
+  row a maker under `final-submit`; Unsubmit sets `submitted_at` to null.
+  `handKey` reads that key for the assignment `final`.
+- **Review.** The project row says Final submitted with the time, or Final
+  not submitted.
+- **After the lock.** `node scripts/final-handins.mjs <class> --write` files
+  the row, timed at the lock, for every maker whose team never pressed and
+  has something on the page. It refuses to write before the lock. Owed after
+  Friday, December 11, 11:59 PM, for comm3 and comm118.
+- **Tested** against live COMM 999 through the route (submit, a save after,
+  unsubmit, submit again, the row each time), then put back. Seen as
+  pictures on the demo page. Not pressed by a signed-in student.
+- The words Keep working, Submitted, Unsubmit and the two toasts are
+  Claude's.
