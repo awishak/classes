@@ -254,8 +254,6 @@ const CSS = `
 .xb .ptool svg{width:17px;height:17px}
 .xb .ptool span svg{stroke-width:3.2}
 .xb .top .row .right{display:flex;align-items:center;gap:12px}
-.xb .subd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 0;padding:8px 8px 8px 16px;border-radius:12px;font-size:16px;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--ok) 18%,transparent)}
-.xb .top .sure{margin:12px 0 0}
 .xb .drawer{position:absolute;inset:0;z-index:8;background:var(--page);display:flex;flex-direction:column}
 .xb.pre .drawer{position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:760px}
 .xb .drawer .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--ls);flex:none}
@@ -501,7 +499,6 @@ function Builder({ classId, viewer, as }) {
   const [doc, setDoc] = useState(null);
   const [err, setErr] = useState("");
   const [locked, setLocked] = useState(false);
-  const [sure, setSure] = useState(false);         // "Are you sure?" on Submit, top right
   const [asking, setAsking] = useState(false);     // "Are you sure?" under an unfinished pre-production
   const [waiting, setWaiting] = useState(false);   // the teams and topics are not released yet
   const [me, setMe] = useState("");
@@ -667,8 +664,8 @@ function Builder({ classId, viewer, as }) {
   const setTopic = (patch) => top({ topic: { ...topic, ...patch } });
   const at = STEPS.findIndex(s => s[0] === step);
   const goStep = (id) => { setStep(id); setAdding(null); if (pane.current) pane.current.scrollTo({ top: 0 }); };
-  // Andrew, 2026-12-10: "add a submit button ... top right? make sure they can press it and then press, are you sure?" Nothing locks on a submit, and Unsubmit asks nothing.
-  const submit = () => { top({ final: now() }); setSure(false); toast("Submitted"); };
+  // Andrew, 2026-12-10: "add a submit button ... top right? " 2026-12-11: "no need for the are you sure. message. just keep submit and unsubmit in the same place." One button, top right, that turns into Unsubmit. Nothing locks on a submit.
+  const submit = () => { top({ final: now() }); toast("Submitted"); };
   const unsubmit = () => { top({ final: 0 }); toast("Unsubmitted"); };
   const previewUrl = `${window.location.origin}${exhibitHref(doc)}?preview=${doc.preview}`;
   const around = (b, node) => {
@@ -691,9 +688,7 @@ function Builder({ classId, viewer, as }) {
     <div className="side">
       {locked && <div className="lock">The final project closed on {dateSay(FINAL_DUE)}. Here is what you turned in.</div>}
       <div className="top">
-        <div className="row"><a className="back" href={`/${classId}`}>Back to class</a><span className="right">{full && !locked && !doc.final && <button type="button" className="btn sm" onClick={() => setSure(true)}>Submit</button>}<button type="button" className="btn ghost sm" onClick={() => setGuide("")}>Guide</button><button type="button" className="btn ghost sm" aria-expanded={drawer} onClick={() => setDrawer(true)}>Notes{memos.some(m => !m.done) && <span className="dot" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "var(--warn)" }} aria-label="There are open notes" />}</button><span className={"saved" + (saved === "Not saved" ? " bad" : "") + (saved === "Saving" ? " busy" : "")} role="status">{saved}</span></span></div>
-        {full && doc.final ? <div className="subd"><span>Submitted {dateSay(doc.final)}</span>{!locked && <button type="button" className="btn ghost sm" onClick={unsubmit}>Unsubmit</button>}</div> : null}
-        {sure && !doc.final && !locked && <div className="team sure" role="alertdialog" aria-label="Submit"><p style={{ margin: "0 0 12px" }}><b>Are you sure?</b> You can always unsubmit, but whatever is on this page at the deadline will be your submission.</p><div className="rowb"><button type="button" className="btn" onClick={submit}>Submit</button><button type="button" className="btn ghost" onClick={() => setSure(false)}>Keep working</button></div></div>}
+        <div className="row"><a className="back" href={`/${classId}`}>Back to class</a><span className="right">{full && !locked && (doc.final ? <button type="button" className="btn ghost sm" title={"Submitted " + dateSay(doc.final)} onClick={unsubmit}>Unsubmit</button> : <button type="button" className="btn sm" onClick={submit}>Submit</button>)}<button type="button" className="btn ghost sm" onClick={() => setGuide("")}>Guide</button><button type="button" className="btn ghost sm" aria-expanded={drawer} onClick={() => setDrawer(true)}>Notes{memos.some(m => !m.done) && <span className="dot" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "var(--warn)" }} aria-label="There are open notes" />}</button><span className={"saved" + (saved === "Not saved" ? " bad" : "") + (saved === "Saving" ? " busy" : "")} role="status">{saved}</span></span></div>
         <div className="name">{!full ? "Final pre-production document" : doc.headline || "Final project"}</div>
         <div className="due">{(doc.names || []).join(" and ")} · {!full ? "Due" : "Locks"} {dateSay(!full ? OUTLINE_DUE : FINAL_DUE)} {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE) && <span className="left">· {daysLeft(!full ? OUTLINE_DUE : FINAL_DUE)}</span>}</div>
         <div className="meterbar" role="img" aria-label={`${done} of ${list.length} on the checklist`}><i style={{ width: (list.length ? (done / list.length) * 100 : 0) + "%" }} /></div>

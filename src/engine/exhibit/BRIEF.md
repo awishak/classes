@@ -580,3 +580,18 @@ lock.
   pictures on the demo page. Not pressed by a signed-in student.
 - The words Keep working, Submitted, Unsubmit and the two toasts are
   Claude's.
+
+## Submit without the question, and YouTube start times (11 December)
+
+- **Submit.** His words: "no need for the are you sure. message. just keep
+  submit and unsubmit in the same place." One button at the top right. It
+  reads Submit, a press submits at once, and the same button then reads
+  Unsubmit. The green Submitted bar and the confirm box are gone; the time
+  is the button's hover title. This replaces the Builder bullet above.
+- **YouTube start times.** Jaycee Sullivan asked why a link with a timestamp
+  played from the start. `videoOf` in model.js now carries `t=` or `start=`
+  (90, 90s, 1m30s) and `end=` into the player address. Tested on six link
+  shapes with node; not seen playing in a browser.
+- **Removing a page** is on the first step (outline), under Your pages, as
+  Remove the page, shown when there are two or more pages. Parker Fryberger
+  asked where it was on Dec 10; nothing on the Build step removes a page.

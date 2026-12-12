@@ -244,7 +244,14 @@ export const safeUrl = (u) => { const s = String(u || "").trim(); return /^https
 export function videoOf(url) {
   const u = safeUrl(url); if (!u) return null;
   let m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-  if (m) return { kind: "YouTube", src: "https://www.youtube-nocookie.com/embed/" + m[1] };
+  if (m) {
+    // A start time on the link (t=90, t=1m30s, start=90) and an end time (end=120) carry into the player. Jaycee Sullivan, 2026-12-10: "my videos just play the entire thing."
+    const secs = (v) => { const x = String(v || ""); if (/^\d+s?$/.test(x)) return parseInt(x, 10); const h = x.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/); return h && x ? (+h[1] || 0) * 3600 + (+h[2] || 0) * 60 + (+h[3] || 0) : 0; };
+    const q = (k) => (u.match(new RegExp("[?&#]" + k + "=([0-9hms]+)")) || [])[1];
+    const start = secs(q("t") || q("start")), end = secs(q("end"));
+    const qs = [start ? "start=" + start : "", end ? "end=" + end : ""].filter(Boolean).join("&");
+    return { kind: "YouTube", src: "https://www.youtube-nocookie.com/embed/" + m[1] + (qs ? "?" + qs : "") };
+  }
   m = u.match(/vimeo\.com\/(?:video\/)?(\d+)(?:\/([a-z0-9]+))?/i);
   if (m) return { kind: "Vimeo", src: "https://player.vimeo.com/video/" + m[1] + (m[2] ? "?h=" + m[2] : "") };
   m = u.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/) || u.match(/drive\.google\.com\/open\?id=([A-Za-z0-9_-]+)/);
